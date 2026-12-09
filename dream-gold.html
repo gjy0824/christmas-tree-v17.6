@@ -1303,6 +1303,7 @@ h1 { word-break: break-word; }
         }
 
         // ---------- 手势诊断面板 ----------
+        const MODEL_T0 = performance.now();
         const DIAG = { hand: false, ext: 0, pinch: '—', model: '加载中', err: '', frames: 0 };
         window.__diag = DIAG;
         let diagVisible = true;
@@ -1313,7 +1314,7 @@ h1 { word-break: break-word; }
             el.style.display = 'block';
             el.textContent =
                 '摄像头　　' + (isCameraReady ? '已连接' : '未授权 / 不可用') + '\n' +
-                '识别模型　' + DIAG.model + '\n' +
+                '识别模型　' + DIAG.model + (DIAG.model.indexOf('加载中') === 0 ? (' ' + Math.round((performance.now() - MODEL_T0) / 1000) + ' 秒' + (performance.now() - MODEL_T0 > 25000 ? '（网速慢，首次约需 1~2 分钟）' : '')) : '') + '\n' +
                 '检测到手　' + (DIAG.hand ? '是' : '否') + '\n' +
                 '伸直手指　' + DIAG.ext + ' 根\n' +
                 '捏合比　　' + DIAG.pinch + '\n' +
@@ -1412,6 +1413,9 @@ h1 { word-break: break-word; }
 
         async function predictWebcam() {
             try {
+                if (webcamCtx && video && video.readyState >= 2) {
+                    try { webcamCtx.drawImage(video, 0, 0, webcamCanvas.width, webcamCanvas.height); } catch (e) {}
+                }
                 if (video && video.readyState >= 2 && video.currentTime !== lastVideoTime) {
                     lastVideoTime = video.currentTime;
                     if (handLandmarker) {
