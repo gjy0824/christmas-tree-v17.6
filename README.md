@@ -43,6 +43,18 @@ python -m http.server 8777
 - 摄像头约束固定为 **640×480 @30fps、前置（facingMode: user）**，不满足时自动回退默认设备
 - 右下角摄像头预览放大到 160×120，诊断面板新增「识别帧数」（`D` 键切换）
 
+## 加速：媒体资源走国内 CDN（v17.6.3）
+
+GitHub Pages 在国内下载大文件极慢（实测 wasm 0.11~0.2 MB/s，首屏要 1.5~2 分钟）。页面本身只有 78 KB，所以只把两个大件换成国内可达的源，其余仍走本站：
+
+| 资源 | 来源 | 实测速度 |
+| --- | --- | --- |
+| `vision_bundle.mjs` + `wasm/`（MediaPipe 0.10.3） | `registry.npmmirror.com`（阿里源，与本地内置文件逐字节一致） | 2.77 MB/s |
+| `hand_landmarker.task`（7.5 MB） | `fastly.jsdelivr.net`（本仓库镜像） | 0.47 MB/s |
+| three.js、字体、页面 | 本站 `vendor/` | — |
+
+预期首次加载从 100 秒量级降到 10 秒量级。`vendor/` 里的原文件保留，供离线或 CDN 不可用时手动改回。
+
 ## 版权
 
 基于开源项目 [wangxj26/starlit-christmas-tree](https://github.com/wangxj26/starlit-christmas-tree)（Apache-2.0），原始许可见 `LICENSE` 与 `NOTICE`。

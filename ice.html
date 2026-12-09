@@ -475,7 +475,7 @@ h1 { word-break: break-word; }
             // 手势库按需加载：万一它加载失败，圣诞树照常渲染，只是没有手势
             let FilesetResolver, HandLandmarker;
             try {
-                const MP = await import('./vendor/mediapipe/vision_bundle.mjs');
+                const MP = await import('https://registry.npmmirror.com/@mediapipe/tasks-vision/0.10.3/files/vision_bundle.mjs');
                 FilesetResolver = MP.FilesetResolver;
                 HandLandmarker = MP.HandLandmarker;
             } catch (e) {
@@ -498,10 +498,10 @@ h1 { word-break: break-word; }
 
             try {
                 DIAG.model = '加载中…'; updateDiag();
-                const vision = await FilesetResolver.forVisionTasks("./vendor/mediapipe/wasm");
+                const vision = await FilesetResolver.forVisionTasks("https://registry.npmmirror.com/@mediapipe/tasks-vision/0.10.3/files/wasm");
                 const makeOpts = function (delegate) {
                     return {
-                        baseOptions: { modelAssetPath: './vendor/hand_landmarker.task', delegate: delegate },
+                        baseOptions: { modelAssetPath: 'https://fastly.jsdelivr.net/gh/gjy0824/christmas-tree-v17.6@main/vendor/hand_landmarker.task', delegate: delegate },
                         runningMode: "VIDEO", numHands: 1,
                         minHandDetectionConfidence: 0.3,
                         minHandPresenceConfidence: 0.3,
