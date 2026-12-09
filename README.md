@@ -35,6 +35,14 @@ python -m http.server 8777
 - 摄像头只在 `localhost` 或 `https` 下可用，GitHub Pages 的 https 环境满足要求。
 - `.nojekyll` 用于关闭 GitHub Pages 的 Jekyll 处理，请勿删除。
 
+## 手势识别调优（v17.6.1）
+
+原版用 MediaPipe 默认置信度 0.5，且摄像头不设约束（部分笔记本默认 1080p 导致帧率过低），容易出现"看得见手却识别不到"。本版做了三处调整：
+
+- 检测 / 存在 / 跟踪置信度：0.5 → **0.3**
+- 摄像头约束固定为 **640×480 @30fps、前置（facingMode: user）**，不满足时自动回退默认设备
+- 右下角摄像头预览放大到 160×120，诊断面板新增「识别帧数」（`D` 键切换）
+
 ## 版权
 
 基于开源项目 [wangxj26/starlit-christmas-tree](https://github.com/wangxj26/starlit-christmas-tree)（Apache-2.0），原始许可见 `LICENSE` 与 `NOTICE`。

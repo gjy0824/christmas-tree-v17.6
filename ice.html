@@ -89,7 +89,7 @@
 
         /* Webcam hidden */
         #webcam-wrapper {
-            position: absolute; bottom: 20px; right: 20px; width: 100px; height: 75px;
+            position: absolute; bottom: 20px; right: 20px; width: 160px; height: 120px;
             opacity: 0; pointer-events: none; z-index: 50;
             border: 1px solid rgba(255,255,255,0.2);
             transition: opacity 0.5s;
@@ -155,7 +155,7 @@ h1 { word-break: break-word; }
     .fullscreen-overlay { padding: 12px; }
     #back-menu { left: 10px; bottom: 10px; font-size: 11px; padding: 6px 10px; }
     #diag { font-size: 10px; left: 8px; top: 8px; padding: 7px 9px; line-height: 1.6; }
-    #webcam-wrapper { width: 74px; height: 56px; bottom: 12px; right: 12px; }
+    #webcam-wrapper { width: 120px; height: 90px; bottom: 12px; right: 12px; }
 }
 </style>
 </head>
@@ -291,7 +291,13 @@ h1 { word-break: break-word; }
 
             try {
                 // Keep the stream open!
-                globalStream = await navigator.mediaDevices.getUserMedia({ video: true });
+                const camConstraints = { video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30, max: 30 } } };
+                try {
+                    globalStream = await navigator.mediaDevices.getUserMedia(camConstraints);
+                } catch (camErr) {
+                    console.warn('限制分辨率失败，回退默认摄像头:', camErr);
+                    globalStream = await navigator.mediaDevices.getUserMedia({ video: true });
+                }
                 isCameraReady = true;
                 status.innerText = "摄像头已授权，正在加载手势模型";
                 
@@ -496,7 +502,10 @@ h1 { word-break: break-word; }
                 const makeOpts = function (delegate) {
                     return {
                         baseOptions: { modelAssetPath: './vendor/hand_landmarker.task', delegate: delegate },
-                        runningMode: "VIDEO", numHands: 1
+                        runningMode: "VIDEO", numHands: 1,
+                        minHandDetectionConfidence: 0.3,
+                        minHandPresenceConfidence: 0.3,
+                        minTrackingConfidence: 0.3
                     };
                 };
                 try {
@@ -809,6 +818,7 @@ h1 { word-break: break-word; }
                 '检测到手　' + (DIAG.hand ? '是' : '否') + '\n' +
                 '伸直手指　' + DIAG.ext + ' 根\n' +
                 '捏合比　　' + DIAG.pinch + '\n' +
+                '识别帧数　' + DIAG.frames + '\n' +
                 '当前状态　' + STATE.mode +
                 (DIAG.err ? '\n错误　　　' + DIAG.err : '');
         }
