@@ -50,6 +50,21 @@
   var THEME_FILES = {
     gold: 'dream-gold.html', dream: 'dream.html', classic: 'classic.html', ice: 'ice.html'
   };
+  // 各主题未自定义时的原生配色（取色器初始显示）
+  var THEME_NATIVE = {
+    gold:    { tree: '#c98f2c', ornament: '#c4182a', light: '#ffc247' },
+    dream:   { tree: '#62d996', ornament: '#d2bbff', light: '#ffd08a' },
+    classic: { tree: '#03180a', ornament: '#990000', light: '#ffd966' },
+    ice:     { tree: '#6fbfe8', ornament: '#1f5f9e', light: '#a8e4ff' }
+  };
+  // 各主题是否有独立的“挂饰数量 / 大小”调节（粒子混合树没有独立彩球数量）
+  var THEME_CAP = {
+    gold:    { count: true,  size: true  },
+    dream:   { count: false, size: false },
+    classic: { count: false, size: true  },
+    ice:     { count: false, size: true  }
+  };
+  var THEME_LABEL = { gold: '鎏金', dream: '星夜', classic: '经典', ice: '冰雪' };
   function currentTheme() {
     var f = (location.pathname.split('/').pop() || 'dream-gold.html').toLowerCase();
     if (f.indexOf('dream-gold') === 0) return 'gold';
@@ -71,6 +86,7 @@
       greeting: 'Merry Christmas', photos: [],
       colorsOn: false,
       treeColor: '#c98f2c', ornamentColor: '#c4182a', lightColor: '#ffc247',
+      treeOn: false, ornamentOn: false, lightOn: false,
       ornamentCount: 0, ornamentSize: 1
     };
   }
@@ -281,15 +297,18 @@
       r.val.textContent = r.fmt(cfg[k]);
     });
   }
-  function colorRow(parent, label, key) {
+  function colorRow(parent, label, key, fallback) {
+    var onKey = key.replace('Color', 'On');
     var row = el('div', 'diy-row');
     var lab = el('label', '', label);
     var input = document.createElement('input');
     input.type = 'color';
-    input.value = cfg[key] || '#ff0000';
+    var active = cfg.colorsOn || cfg[onKey];
+    input.value = (active && cfg[key]) ? cfg[key] : (fallback || '#ff0000');
     input.className = 'diy-color';
     input.addEventListener('input', function () {
       cfg[key] = input.value;
+      cfg[onKey] = true;
       cfg.colorsOn = true;
     });
     row.appendChild(lab); row.appendChild(input);
@@ -356,14 +375,21 @@
     });
     sheet.appendChild(gAtmo);
 
+    var native = THEME_NATIVE[cfg.theme] || THEME_NATIVE.gold;
+    var cap = THEME_CAP[cfg.theme] || THEME_CAP.gold;
+    var ornamentLabel = cfg.theme === 'dream' ? '点缀颜色' : '挂饰颜色';
     var gColor = el('div', 'diy-group');
-    gColor.innerHTML = '<div class="gt">🎨 自由配色（鎏金页生效）</div>';
-    colorRow(gColor, '树身颜色', 'treeColor');
-    colorRow(gColor, '挂饰颜色', 'ornamentColor');
-    colorRow(gColor, '灯光颜色', 'lightColor');
-    rangeRow(gColor, '挂饰数量', 'ornamentCount', 0, 140, 2, function (v) { return v === 0 ? '自动' : String(v); });
-    rangeRow(gColor, '挂饰大小', 'ornamentSize', 0.5, 1.8, 0.05, function (v) { return v.toFixed(2) + '×'; });
-    if (cfg.theme === 'gold') sheet.appendChild(gColor);
+    gColor.innerHTML = '<div class="gt">🎨 自由配色（' + (THEME_LABEL[cfg.theme] || '当前主题') + '）</div>';
+    colorRow(gColor, '树身颜色', 'treeColor', native.tree);
+    colorRow(gColor, ornamentLabel, 'ornamentColor', native.ornament);
+    colorRow(gColor, '灯光颜色', 'lightColor', native.light);
+    if (cap.count) {
+      rangeRow(gColor, '挂饰数量', 'ornamentCount', 0, 140, 2, function (v) { return v === 0 ? '自动' : String(v); });
+    }
+    if (cap.size) {
+      rangeRow(gColor, '挂饰大小', 'ornamentSize', 0.5, 1.8, 0.05, function (v) { return v.toFixed(2) + '×'; });
+    }
+    sheet.appendChild(gColor);
 
     var gText = el('div', 'diy-group');
     gText.innerHTML = '<div class="gt">💌 祝福语</div>';
