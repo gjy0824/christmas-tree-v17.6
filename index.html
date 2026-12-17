@@ -329,8 +329,10 @@ THEMES.forEach((t, i) => {
     grid.appendChild(a);
 });
 
-/* 数字键 1..n 直达 */
+/* 数字键 1..n 直达（在输入框/文本域里打字时不触发） */
 document.addEventListener('keydown', (e) => {
+    const tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target.isContentEditable) return;
     const n = parseInt(e.key, 10);
     if (n >= 1 && n <= THEMES.length) location.href = THEMES[n - 1].file;
 });
