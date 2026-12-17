@@ -361,7 +361,7 @@ h1 { word-break: break-word; }
         }
 
         window.addEventListener('keydown', (e) => {
-            if (e.key.toLowerCase() === 'r') location.reload();
+            if (e.key.toLowerCase() === 'r' && !(e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))) location.reload();
         });
     </script>
 
@@ -1305,7 +1305,7 @@ h1 { word-break: break-word; }
                 (DIAG.err ? '\n错误　　　' + DIAG.err : '');
         }
         document.addEventListener('keydown', function (e) {
-            if (e.key && e.key.toLowerCase() === 'd') { diagVisible = !diagVisible; updateDiag(); }
+            if (e.key && e.key.toLowerCase() === 'd' && !(e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))) { diagVisible = !diagVisible; updateDiag(); }
         });
 
         window.initMediaPipeModule = async function (existingStream) {
