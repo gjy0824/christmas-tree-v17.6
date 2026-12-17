@@ -68,7 +68,10 @@
       particles: b.particles, treeHeight: b.treeHeight, treeRadius: b.treeRadius,
       snow: b.snow, snowSpeed: b.snowSpeed, cameraZ: b.cameraZ,
       bloom: b.bloom, exposure: b.exposure, dpr: b.dpr,
-      greeting: 'Merry Christmas', photos: []
+      greeting: 'Merry Christmas', photos: [],
+      colorsOn: false,
+      treeColor: '#c98f2c', ornamentColor: '#c4182a', lightColor: '#ffc247',
+      ornamentCount: 0, ornamentSize: 1
     };
   }
   function readSaved() {
@@ -278,6 +281,21 @@
       r.val.textContent = r.fmt(cfg[k]);
     });
   }
+  function colorRow(parent, label, key) {
+    var row = el('div', 'diy-row');
+    var lab = el('label', '', label);
+    var input = document.createElement('input');
+    input.type = 'color';
+    input.value = cfg[key] || '#ff0000';
+    input.className = 'diy-color';
+    input.addEventListener('input', function () {
+      cfg[key] = input.value;
+      cfg.colorsOn = true;
+    });
+    row.appendChild(lab); row.appendChild(input);
+    parent.appendChild(row);
+    return input;
+  }
   function segRow(parent, label, options, key, onChange) {
     var wrap = el('div', 'diy-row');
     var lab = el('label', '', label);
@@ -337,6 +355,15 @@
       location.href = THEME_FILES[t]; // 干净网址，不带任何参数
     });
     sheet.appendChild(gAtmo);
+
+    var gColor = el('div', 'diy-group');
+    gColor.innerHTML = '<div class="gt">🎨 自由配色（鎏金页生效）</div>';
+    colorRow(gColor, '树身颜色', 'treeColor');
+    colorRow(gColor, '挂饰颜色', 'ornamentColor');
+    colorRow(gColor, '灯光颜色', 'lightColor');
+    rangeRow(gColor, '挂饰数量', 'ornamentCount', 0, 140, 2, function (v) { return v === 0 ? '自动' : String(v); });
+    rangeRow(gColor, '挂饰大小', 'ornamentSize', 0.5, 1.8, 0.05, function (v) { return v.toFixed(2) + '×'; });
+    if (cfg.theme === 'gold') sheet.appendChild(gColor);
 
     var gText = el('div', 'diy-group');
     gText.innerHTML = '<div class="gt">💌 祝福语</div>';
