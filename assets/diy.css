@@ -90,6 +90,13 @@
   .diy-sheet{left:50%; right:auto; width:560px; transform:translate(-50%,105%); border-radius:20px;}
   .diy-sheet.open{transform:translate(-50%,0);}
 }
+/* 首页底部提示给两个悬浮按钮留位，避免重叠 */
+.foot{padding-bottom:84px;}
+@media (max-width:560px){
+  #donate-fab{padding:9px 12px;font-size:12px;}
+  #diy-fab{padding:10px 13px;font-size:13px;}
+  .foot{padding-bottom:96px;}
+}
 /* 邀请码输入 */
 .gate-card{max-width:380px; margin:0 auto;}
 .diy-code{
