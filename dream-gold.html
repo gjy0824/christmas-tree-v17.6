@@ -135,8 +135,8 @@ h1 { word-break: break-word; }
     #webcam-wrapper { width: 120px; height: 90px; bottom: 12px; right: 12px; }
 }
 </style>
-<link rel="stylesheet" href="assets/diy.css?v=20261217c">
-<script src="assets/diy.js?v=20261217c"></script>
+<link rel="stylesheet" href="assets/diy.css?v=20261217d">
+<script src="assets/diy.js?v=20261217d"></script>
 </head>
 <body>
     <script>
@@ -552,6 +552,20 @@ h1 { word-break: break-word; }
             });
           }
         } catch (e) { console.warn('DIY config apply failed:', e); }
+
+        // ===== DIY 自由配色工具 =====
+        function __diyCfg() { return window.__DIY_CONFIG__ || null; }
+        function __diyOn() { var c = __diyCfg(); return !!(c && c.colorsOn); }
+        function __diyHex(hex, dl, ds) {
+            var col = new THREE.Color(hex); var h = {}; col.getHSL(h);
+            col.setHSL(h.h, Math.max(0, Math.min(1, h.s + (ds || 0))), Math.max(0, Math.min(1, h.l + (dl || 0))));
+            return col.getHex();
+        }
+        function __diyColor(key, fallback) {
+            var c = __diyCfg();
+            if (c && c.colorsOn && c[key]) return new THREE.Color(c[key]).getHex();
+            return fallback;
+        }
         const STATE = { mode: 'TREE', focusTarget: null, hand: { detected: false, x: 0, y: 0 }, rotation: { x: 0, y: 0 }, photoIndex: -1, hasExpandedOnce: false, interactionEnabled: false };
 
         let scene, camera, renderer, composer, mainGroup;
@@ -800,6 +814,20 @@ h1 { word-break: break-word; }
                     rose: 0xff9a6e
                 };
 
+                if (__diyOn()) {
+                    var __tc = __diyColor('treeColor', 0xc98f2c);
+                    PAL.deep = __diyHex(__tc, -0.30, -0.05);
+                    PAL.pine = __diyHex(__tc, -0.10, 0.0);
+                    PAL.mid  = __diyHex(__tc,  0.10, 0.05);
+                    var __lc = __diyColor('lightColor', 0xffc247);
+                    PAL.gold = __lc;
+                    PAL.glow = __diyHex(__lc, 0.10, 0.0);
+                    PAL.warm = __diyHex(__lc, 0.20, 0.0);
+                    var __oc = __diyColor('ornamentColor', 0xc4182a);
+                    PAL.violet = __oc;
+                    PAL.rose = __diyHex(__oc, 0.12, 0.05);
+                }
+
                 const pickColor = (nearSurface) => {
                     const r = Math.random();
                     if (nearSurface) {
@@ -972,8 +1000,18 @@ h1 { word-break: break-word; }
             });
             baubleMats = [matRed, matGold];
 
+            if (__diyOn()) {
+                var __ocb = __diyColor('ornamentColor', 0xc4182a);
+                var __lcb = __diyColor('lightColor', 0xffc247);
+                matRed.color.setHex(__ocb);
+                matRed.emissive.setHex(__diyHex(__ocb, -0.32, 0));
+                matGold.color.setHex(__lcb);
+                matGold.emissive.setHex(__diyHex(__lcb, -0.30, 0));
+            }
+
             baubleGroup = new THREE.Group();
-            const N = IS_MOBILE ? 46 : 72;
+            var __cfg = window.__DIY_CONFIG__ || {};
+            const N = (__cfg.ornamentCount > 0) ? __cfg.ornamentCount : (IS_MOBILE ? 46 : 72);
             for (let i = 0; i < N; i++) {
                 const t = Math.pow(Math.random(), 0.92);
                 const y = y0 + t * H;
@@ -984,7 +1022,8 @@ h1 { word-break: break-word; }
                 const r = rMax * (0.88 + Math.random() * 0.12);
 
                 const m = new THREE.Mesh(geo, Math.random() < 0.60 ? matRed : matGold);
-                const sc = (IS_MOBILE ? 0.17 : 0.20) + Math.random() * 0.14;
+                const __sz = (__cfg.ornamentSize && __cfg.ornamentSize > 0) ? __cfg.ornamentSize : 1;
+                const sc = ((IS_MOBILE ? 0.17 : 0.20) + Math.random() * 0.14) * __sz;
                 m.scale.setScalar(sc);
                 m.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
                 m.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
@@ -1014,7 +1053,7 @@ h1 { word-break: break-word; }
             // 灯带本体：细管，加色发光
             const tubeGeo = new THREE.TubeGeometry(curve, 640, 0.034, 6, false);
             const tubeMat = new THREE.MeshBasicMaterial({
-                color: 0xffb251, transparent: true, opacity: 0.27,
+                color: __diyColor('lightColor', 0xffb251), transparent: true, opacity: 0.27,
                 blending: THREE.AdditiveBlending, depthWrite: false, fog: false
             });
             ribbonTube = new THREE.Mesh(tubeGeo, tubeMat);
@@ -1030,7 +1069,7 @@ h1 { word-break: break-word; }
             const dGeo = new THREE.BufferGeometry();
             dGeo.setAttribute('position', new THREE.BufferAttribute(dpos, 3));
             const dMat = new THREE.PointsMaterial({
-                size: 0.30, map: GLOW_TEX, color: 0xffe6a8,
+                size: 0.30, map: GLOW_TEX, color: __diyColor('lightColor', 0xffe6a8),
                 transparent: true, opacity: 0.60,
                 blending: THREE.AdditiveBlending, depthWrite: false, fog: false
             });
