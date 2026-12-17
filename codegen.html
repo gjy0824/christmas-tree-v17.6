@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>圣诞树邀请码生成器</title>
+<style>
+  body{margin:0;background:#120c08;color:#efe3cc;font:15px/1.7 "Microsoft YaHei",system-ui,sans-serif;padding:18px 14px;}
+  .wrap{max-width:720px;margin:0 auto;}
+  h1{color:#f5c966;font-size:22px;margin:6px 0 10px;}
+  .card{border:1px solid rgba(240,200,130,.25);border-radius:14px;padding:16px;margin:14px 0;background:rgba(255,255,255,.03);}
+  button{cursor:pointer;border:none;border-radius:10px;padding:12px 18px;font-size:15px;font-weight:600;
+    background:linear-gradient(135deg,#8a5a1e,#e0b45c);color:#1d1206;}
+  .code{font-size:32px;letter-spacing:7px;color:#ffe6a3;font-weight:700;margin:10px 0;font-variant-numeric:tabular-nums;}
+  .url{word-break:break-all;background:rgba(0,0,0,.35);padding:10px;border-radius:8px;font-size:13px;color:#cbb892;}
+  .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;}
+  .ghost{background:rgba(255,255,255,.08);color:#efe3cc;border:1px solid rgba(240,200,130,.25);}
+  .tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch;}
+  table{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px;min-width:420px;}
+  th,td{text-align:left;padding:8px 6px;border-bottom:1px solid rgba(240,200,130,.14);white-space:nowrap;}
+  th{color:#b09a7a;font-weight:500;}
+  .used{color:#8a8070;} .used .c{text-decoration:line-through;}
+  .tag{font-size:11px;padding:2px 8px;border-radius:999px;}
+  .tag.ok{background:rgba(120,200,130,.18);color:#9fe0a8;}
+  .tag.no{background:rgba(240,180,90,.18);color:#f0c878;}
+  .note{color:#b09a7a;font-size:12.5px;line-height:1.8;}
+  input{background:rgba(0,0,0,.35);border:1px solid rgba(240,200,130,.25);color:#efe3cc;border-radius:8px;padding:9px 11px;font-size:14px;width:100%;box-sizing:border-box;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🎄 邀请码生成器</h1>
+  <p class="note">
+    这是你的邀请码登记工具。「已使用」只记录在<b>当前这台设备的浏览器</b>里，不会同步到别人手机，也不能阻止对方转发或清缓存后重复使用；真正的一次性 / 按设备绑定需要后端。<br>
+    所有人用<b>同一个网站地址</b>，邀请码单独私发。对方进树后点右下角「🎨 定制我的树」，输入 6 位码即可。
+  </p>
+
+  <div class="card">
+    <button id="gen">生成下一个邀请码</button>
+    <div id="out" style="display:none;margin-top:14px;">
+      <div class="note" style="margin-bottom:4px;">发给所有人的网址（同一个）</div>
+      <div class="url" id="url"></div>
+      <div class="note" style="margin:12px 0 4px;">单独私发的邀请码</div>
+      <div class="code" id="code"></div>
+      <div class="row">
+        <button id="copyUrl">复制网址</button>
+        <button class="ghost" id="copyCode">复制邀请码</button>
+        <button class="ghost" id="markUsed">标记为已使用</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="margin-top:0;">
+      <input id="base" value="https://gjy0824.github.io/christmas-tree-v17.6/dream-gold.html" placeholder="网站地址">
+    </div>
+    <div class="row">
+      <button class="ghost" id="clearUsed">清空使用记录</button>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>序号</th><th>邀请码</th><th>状态</th><th>生成时间</th><th></th></tr></thead>
+        <tbody id="list"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+var SALT = 'xmas-diy-2026-gjy';
+var KEY = 'diy_codes_v1';
+function fnv(str){var h=2166136261;for(var i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
+function codeFor(i){return String(fnv(SALT+':'+i)%1000000).padStart(6,'0');}
+function load(){try{return JSON.parse(localStorage.getItem(KEY))||[];}catch(e){return [];}}
+function save(a){localStorage.setItem(KEY,JSON.stringify(a));}
+var codes = load();
+var current = null;
+
+function render(){
+  var tb=document.getElementById('list'); tb.innerHTML='';
+  codes.slice().reverse().forEach(function(r){
+    var tr=document.createElement('tr');
+    tr.className = r.used ? 'used' : '';
+    tr.innerHTML = '<td>'+r.i+'</td><td class="c">'+r.code+'</td>'+
+      '<td><span class="tag '+(r.used?'ok':'no')+'">'+(r.used?'已使用':'未使用')+'</span></td>'+
+      '<td>'+(r.time||'')+'</td>'+
+      '<td><button class="ghost" data-i="'+r.i+'">'+(r.used?'撤销标记':'标记已用')+'</button></td>';
+    tb.appendChild(tr);
+  });
+  tb.querySelectorAll('button').forEach(function(b){
+    b.onclick=function(){
+      var i=+b.dataset.i;
+      var r=codes.find(function(x){return x.i===i;});
+      r.used=!r.used; save(codes); render();
+    };
+  });
+}
+function baseUrl(){return document.getElementById('base').value.trim();}
+function show(r){
+  current=r;
+  document.getElementById('out').style.display='block';
+  document.getElementById('code').textContent=r.code;
+  document.getElementById('url').textContent=baseUrl();
+}
+document.getElementById('gen').onclick=function(){
+  var next=1;
+  codes.forEach(function(r){if(r.i>=next)next=r.i+1;});
+  var r={i:next,code:codeFor(next),used:false,time:new Date().toLocaleString('zh-CN',{hour12:false})};
+  codes.push(r); save(codes); render(); show(r);
+};
+function copy(t){
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t);}
+  else{var ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();}
+}
+document.getElementById('copyUrl').onclick=function(){copy(document.getElementById('url').textContent);this.textContent='已复制 ✓';var b=this;setTimeout(function(){b.textContent='复制网址';},1500);};
+document.getElementById('copyCode').onclick=function(){if(current)copy(current.code);};
+document.getElementById('markUsed').onclick=function(){if(current){current.used=true;save(codes);render();}};
+document.getElementById('clearUsed').onclick=function(){if(confirm('确定清空所有使用记录？（码本身仍有效）')){codes.forEach(function(r){r.used=false;});save(codes);render();}};
+render();
+</script>
+</body>
+</html>
