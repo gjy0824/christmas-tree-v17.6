@@ -481,9 +481,9 @@
       t.id = 'diy-toast';
       document.body.appendChild(t);
     }
-    buildDonate();
-    // 定制入口只放在首页（选树页）；进入具体树后不再显示悬浮按钮
+    // 定制入口与打赏都只放在首页（选树页）；进入具体树后不显示悬浮按钮
     if (isThemePage()) return;
+    buildDonate();
 
     var fab = el('div', '', '🎨 定制我的树');
     fab.id = 'diy-fab';
