@@ -158,6 +158,8 @@ h1 { word-break: break-word; }
     #webcam-wrapper { width: 120px; height: 90px; bottom: 12px; right: 12px; }
 }
 </style>
+<link rel="stylesheet" href="assets/diy.css">
+<script src="assets/diy.js"></script>
 </head>
 <body>
     <script>
@@ -423,6 +425,31 @@ h1 { word-break: break-word; }
         // ==========================================
         const CONFIG = { colors: { bg: 0x03101f, gold: 0xa8e4ff, green: 0x0d3348, red: 0x2f7fd0 }, particles: { count: 1800, treeHeight: 24, treeRadius: 8.5 }, snow: { count: 2600, speed: 5.0 }, camera: { z: 50 } };
         // FIXED: hasExpandedOnce lock
+        // ===== DIY 配置合并（assets/diy.js 注入 window.__DIY_CONFIG__）=====
+        try {
+          var __dc = window.__DIY_CONFIG__;
+          if (__dc) {
+            if (__dc.particles != null) {
+              CONFIG.particles.count = __dc.particles;
+              CONFIG.particles.treeHeight = __dc.treeHeight;
+              CONFIG.particles.treeRadius = __dc.treeRadius;
+            }
+            if (__dc.snow != null) {
+              CONFIG.snow.count = __dc.snow;
+              CONFIG.snow.speed = __dc.snowSpeed;
+            }
+            if (__dc.cameraZ != null) CONFIG.camera.z = __dc.cameraZ;
+          }
+          if (window.__DIY_PHOTOS__ && window.__DIY_PHOTOS__.length) {
+            window.__DIY_PHOTOS__.forEach(function (src) {
+              var im = new Image();
+              im.onload = function () {
+                try { userPhotos.push({ src: src, aspect: im.width / im.height }); } catch (e) {}
+              };
+              im.src = src;
+            });
+          }
+        } catch (e) { console.warn('DIY config apply failed:', e); }
         const STATE = { mode: 'TREE', focusTarget: null, hand: { detected: false, x: 0, y: 0 }, rotation: { x: 0, y: 0 }, photoIndex: -1, hasExpandedOnce: false, interactionEnabled: false };
         let scene, camera, renderer, composer, mainGroup; 
         let clock = new THREE.Clock();
@@ -561,7 +588,7 @@ h1 { word-break: break-word; }
             renderer.setSize(window.innerWidth, window.innerHeight);
             renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
             renderer.toneMapping = THREE.ReinhardToneMapping; 
-            renderer.toneMappingExposure = 1.5; 
+            renderer.toneMappingExposure = (window.__EXPOSURE__ != null ? window.__EXPOSURE__ : 1.5); 
             container.appendChild(renderer.domElement);
             mainGroup = new THREE.Group();
             // FIXED: Raised tree position from -2.0 to -1.0 to clear text
@@ -569,7 +596,7 @@ h1 { word-break: break-word; }
             scene.add(mainGroup);
             const renderScene = new RenderPass(scene, camera);
             const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 1.5, 0.4, 0.85);
-            bloomPass.threshold = 0.76; bloomPass.strength = 0.45; bloomPass.radius = 0.5;
+            bloomPass.threshold = 0.76; bloomPass.strength = (window.__BLOOM__ != null ? window.__BLOOM__ : 0.45); bloomPass.radius = 0.5;
             composer = new EffectComposer(renderer);
             composer.addPass(renderScene);
             composer.addPass(bloomPass);
