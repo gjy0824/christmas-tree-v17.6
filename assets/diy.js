@@ -70,6 +70,10 @@
     return b64dec(m[1]);
   }
 
+  function isThemePage() {
+    return /(dream-gold|dream|classic|ice)\.html/i.test(location.pathname);
+  }
+
   function freshCfg(theme) {
     var b = BASELINES[theme] || BASELINES.gold;
     return {
@@ -353,8 +357,10 @@
       { v: 'gold', t: '鎏金' }, { v: 'dream', t: '星夜' },
       { v: 'classic', t: '经典' }, { v: 'ice', t: '冰雪' }
     ], 'theme', function (t) {
-      cfg.theme = t;
-      location.href = THEME_FILES[t] + '#c=' + b64enc(cfg);
+      // 在树页面切换主题：立即带配置跳转；在首页只记录选择，点「应用」再进入
+      if (isThemePage()) {
+        location.href = THEME_FILES[t] + '#c=' + b64enc(cfg);
+      }
     });
     sheet.appendChild(gAtmo);
 
@@ -412,7 +418,7 @@
     var reset = el('button', 'diy-ghost', '恢复默认');
     actions.appendChild(apply); actions.appendChild(copy); actions.appendChild(reset);
     sheet.appendChild(actions);
-    sheet.appendChild(el('div', 'diy-note', '应用后页面会刷新；链接只包含你的配置，不含邀请码。别人打开即可玩，也能继续用手势。'));
+    sheet.appendChild(el('div', 'diy-note', '点「应用并生成链接」会进入你选的树；链接只包含你的配置，不含邀请码。别人打开即可玩，也能继续用手势。'));
 
     var close = el('button', 'diy-ghost diy-close', '关闭');
     close.style.marginTop = '10px';
@@ -427,12 +433,19 @@
     mask.addEventListener('click', function (e) { if (e.target === mask) shut(); });
 
     function shareUrl() {
-      return location.origin + location.pathname + '#c=' + b64enc(cfg);
+      var base = location.origin + location.pathname.substring(0, location.pathname.lastIndexOf('/') + 1);
+      return base + THEME_FILES[cfg.theme] + '#c=' + b64enc(cfg);
     }
     apply.addEventListener('click', function () {
-      history.replaceState(null, '', '#c=' + b64enc(cfg));
-      toast('已应用，正在刷新…');
-      setTimeout(function () { location.reload(); }, 500);
+      var hash = '#c=' + b64enc(cfg);
+      if (isThemePage()) {
+        history.replaceState(null, '', hash);
+        toast('已应用，正在刷新…');
+        setTimeout(function () { location.reload(); }, 500);
+      } else {
+        // 首页：带着配置直接进入所选主题
+        location.href = THEME_FILES[cfg.theme] + hash;
+      }
     });
     copy.addEventListener('click', function () {
       var url = shareUrl();
@@ -469,8 +482,8 @@
       document.body.appendChild(t);
     }
     buildDonate();
-    var isThemePage = /(dream-gold|dream|classic|ice)\.html/i.test(location.pathname);
-    if (!isThemePage) return;
+    // 定制入口只放在首页（选树页）；进入具体树后不再显示悬浮按钮
+    if (isThemePage()) return;
 
     var fab = el('div', '', '🎨 定制我的树');
     fab.id = 'diy-fab';
