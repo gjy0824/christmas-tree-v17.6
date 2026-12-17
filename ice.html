@@ -158,8 +158,8 @@ h1 { word-break: break-word; }
     #webcam-wrapper { width: 120px; height: 90px; bottom: 12px; right: 12px; }
 }
 </style>
-<link rel="stylesheet" href="assets/diy.css?v=20261217d">
-<script src="assets/diy.js?v=20261217d"></script>
+<link rel="stylesheet" href="assets/diy.css?v=20261217e">
+<script src="assets/diy.js?v=20261217e"></script>
 </head>
 <body>
     <script>
@@ -450,6 +450,32 @@ h1 { word-break: break-word; }
             });
           }
         } catch (e) { console.warn('DIY config apply failed:', e); }
+
+        // ===== DIY 自由配色工具（按颜色独立开关）=====
+        function __diyCfg() { return window.__DIY_CONFIG__ || null; }
+        function __diyField(key) {
+            var c = __diyCfg();
+            if (!c) return false;
+            var on = c[key + 'On'];
+            if (on === undefined) on = c.colorsOn;
+            return !!on;
+        }
+        function __diyHex(hex, dl, ds) {
+            var col = new THREE.Color(hex); var h = {}; col.getHSL(h);
+            col.setHSL(h.h, Math.max(0, Math.min(1, h.s + (ds || 0))), Math.max(0, Math.min(1, h.l + (dl || 0))));
+            return col.getHex();
+        }
+        function __diyColor(key, fallback) {
+            var c = __diyCfg();
+            if (c && c[key] && __diyField(key)) return new THREE.Color(c[key]).getHex();
+            return fallback;
+        }
+        function __diySize() {
+            var c = __diyCfg();
+            var v = c && c.ornamentSize;
+            return (v && v > 0) ? v : 1;
+        }
+
         const STATE = { mode: 'TREE', focusTarget: null, hand: { detected: false, x: 0, y: 0 }, rotation: { x: 0, y: 0 }, photoIndex: -1, hasExpandedOnce: false, interactionEnabled: false };
         let scene, camera, renderer, composer, mainGroup; 
         let clock = new THREE.Clock();
@@ -627,6 +653,19 @@ h1 { word-break: break-word; }
             const iceMat = new THREE.MeshPhysicalMaterial({ color: 0x6fbfe8, metalness: 0.2, roughness: 0.05, clearcoat: 1.0, clearcoatRoughness: 0.06, envMapIntensity: 1.9, emissive: 0x0f4a72, emissiveIntensity: 0.38, iridescence: 0.55, iridescenceIOR: 1.32 });
             const deepMat = new THREE.MeshPhysicalMaterial({ color: 0x1f5f9e, metalness: 0.55, roughness: 0.1, clearcoat: 1.0, envMapIntensity: 1.6, emissive: 0x082a4d, emissiveIntensity: 0.35 });
 
+            if (__diyField('treeColor')) {
+                var __tc = __diyColor('treeColor', 0x6fbfe8);
+                iceMat.color.setHex(__tc);
+                iceMat.emissive.setHex(__diyHex(__tc, -0.30, 0));
+                frostMat.color.setHex(__diyHex(__tc, 0.28, -0.05));
+                frostMat.emissive.setHex(__diyHex(__tc, -0.38, 0));
+            }
+            if (__diyField('ornamentColor')) {
+                var __oc = __diyColor('ornamentColor', 0x1f5f9e);
+                deepMat.color.setHex(__oc);
+                deepMat.emissive.setHex(__diyHex(__oc, -0.32, 0));
+            }
+
             for (let i = 0; i < CONFIG.particles.count; i++) {
                 const rand = Math.random();
                 let mesh, type;
@@ -634,7 +673,9 @@ h1 { word-break: break-word; }
                 else if (rand < 0.68) { mesh = new THREE.Mesh(shardGeo, iceMat); type = 'GOLD_BOX'; }
                 else if (rand < 0.88) { mesh = new THREE.Mesh(gemGeo, iceMat); type = 'GOLD_SPHERE'; }
                 else { mesh = new THREE.Mesh(gemGeo, deepMat); type = 'RED'; }
-                const s = 0.35 + Math.random() * 0.6;
+                let s = 0.35 + Math.random() * 0.6;
+                // 挂饰大小只作用于宝石粒子，不缩放霜晶/冰棱树身
+                if (type === 'GOLD_SPHERE' || type === 'RED') s *= __diySize();
                 mesh.scale.set(s,s,s);
                 mesh.rotation.set(Math.random()*6, Math.random()*6, Math.random()*6);
                 mainGroup.add(mesh);
@@ -642,12 +683,16 @@ h1 { word-break: break-word; }
             }
             // 树顶：竖向拉长的冰晶，代替原版金色八面体
             const starGeo = new THREE.OctahedronGeometry(1.15, 0);
-            const starMat = new THREE.MeshPhysicalMaterial({ color: 0xeaf9ff, emissive: 0x7cc9f0, emissiveIntensity: 0.9, metalness: 0.3, roughness: 0.02, iridescence: 1.0, iridescenceIOR: 1.4 });
+            const starMat = new THREE.MeshPhysicalMaterial({ color: __diyColor('lightColor', 0xeaf9ff), emissive: 0x7cc9f0, emissiveIntensity: 0.9, metalness: 0.3, roughness: 0.02, iridescence: 1.0, iridescenceIOR: 1.4 });
+            if (__diyField('lightColor')) {
+                var __sl = __diyColor('lightColor', 0x7cc9f0);
+                starMat.emissive.setHex(__sl);
+            }
             const star = new THREE.Mesh(starGeo, starMat);
             star.scale.set(1, 1.75, 1);
             star.position.set(0, CONFIG.particles.treeHeight/2 + 1.5, 0);
             mainGroup.add(star);
-            const starLight = new THREE.PointLight(0x9fdcff, 120, 16, 2);
+            const starLight = new THREE.PointLight(__diyColor('lightColor', 0x9fdcff), 120, 16, 2);
             starLight.position.copy(star.position);
             mainGroup.add(starLight);
 
