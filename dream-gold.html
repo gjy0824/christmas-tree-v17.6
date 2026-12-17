@@ -135,8 +135,8 @@ h1 { word-break: break-word; }
     #webcam-wrapper { width: 120px; height: 90px; bottom: 12px; right: 12px; }
 }
 </style>
-<link rel="stylesheet" href="assets/diy.css?v=20261217d">
-<script src="assets/diy.js?v=20261217d"></script>
+<link rel="stylesheet" href="assets/diy.css?v=20261217e">
+<script src="assets/diy.js?v=20261217e"></script>
 </head>
 <body>
     <script>
@@ -556,6 +556,13 @@ h1 { word-break: break-word; }
         // ===== DIY 自由配色工具 =====
         function __diyCfg() { return window.__DIY_CONFIG__ || null; }
         function __diyOn() { var c = __diyCfg(); return !!(c && c.colorsOn); }
+        function __diyField(key) {
+            var c = __diyCfg();
+            if (!c) return false;
+            var on = c[key + 'On'];
+            if (on === undefined) on = c.colorsOn; // 兼容旧版：只有总开关
+            return !!on;
+        }
         function __diyHex(hex, dl, ds) {
             var col = new THREE.Color(hex); var h = {}; col.getHSL(h);
             col.setHSL(h.h, Math.max(0, Math.min(1, h.s + (ds || 0))), Math.max(0, Math.min(1, h.l + (dl || 0))));
@@ -563,8 +570,13 @@ h1 { word-break: break-word; }
         }
         function __diyColor(key, fallback) {
             var c = __diyCfg();
-            if (c && c.colorsOn && c[key]) return new THREE.Color(c[key]).getHex();
+            if (c && c[key] && __diyField(key)) return new THREE.Color(c[key]).getHex();
             return fallback;
+        }
+        function __diySize() {
+            var c = __diyCfg();
+            var v = c && c.ornamentSize;
+            return (v && v > 0) ? v : 1;
         }
         const STATE = { mode: 'TREE', focusTarget: null, hand: { detected: false, x: 0, y: 0 }, rotation: { x: 0, y: 0 }, photoIndex: -1, hasExpandedOnce: false, interactionEnabled: false };
 
@@ -814,15 +826,19 @@ h1 { word-break: break-word; }
                     rose: 0xff9a6e
                 };
 
-                if (__diyOn()) {
+                if (__diyField('treeColor')) {
                     var __tc = __diyColor('treeColor', 0xc98f2c);
                     PAL.deep = __diyHex(__tc, -0.30, -0.05);
                     PAL.pine = __diyHex(__tc, -0.10, 0.0);
                     PAL.mid  = __diyHex(__tc,  0.10, 0.05);
+                }
+                if (__diyField('lightColor')) {
                     var __lc = __diyColor('lightColor', 0xffc247);
                     PAL.gold = __lc;
                     PAL.glow = __diyHex(__lc, 0.10, 0.0);
                     PAL.warm = __diyHex(__lc, 0.20, 0.0);
+                }
+                if (__diyField('ornamentColor')) {
                     var __oc = __diyColor('ornamentColor', 0xc4182a);
                     PAL.violet = __oc;
                     PAL.rose = __diyHex(__oc, 0.12, 0.05);
@@ -1000,11 +1016,13 @@ h1 { word-break: break-word; }
             });
             baubleMats = [matRed, matGold];
 
-            if (__diyOn()) {
+            if (__diyField('ornamentColor')) {
                 var __ocb = __diyColor('ornamentColor', 0xc4182a);
-                var __lcb = __diyColor('lightColor', 0xffc247);
                 matRed.color.setHex(__ocb);
                 matRed.emissive.setHex(__diyHex(__ocb, -0.32, 0));
+            }
+            if (__diyField('lightColor')) {
+                var __lcb = __diyColor('lightColor', 0xffc247);
                 matGold.color.setHex(__lcb);
                 matGold.emissive.setHex(__diyHex(__lcb, -0.30, 0));
             }
