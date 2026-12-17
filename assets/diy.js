@@ -1,9 +1,9 @@
 /* ============================================================
-   圣诞树 DIY 共享模块（第一批）
-   - 邀请码门禁（6 位，A 方案：本地生成/校验，防随手猜）
-   - 性能模式、形态/氛围/祝福语/照片定制、专属链接编码
-   - 底部常驻打赏入口
-   纯静态、无后端。配置编码在 URL hash，刷新/转发可还原。
+   圣诞树 DIY 共享模块（自玩版）
+   - 邀请码门禁（6 位，本地校验）
+   - 配置存 sessionStorage，不生成分享链接、不写 URL hash
+   - 面板在树页面内使用；首页仅负责输码并进入
+   - 底部打赏入口（仅首页）
    ============================================================ */
 (function () {
   'use strict';
@@ -30,21 +30,16 @@
     return 0;
   }
 
-  /* ---------- 配置编码 ---------- */
-  function b64enc(obj) {
-    return btoa(unescape(encodeURIComponent(JSON.stringify(obj))));
-  }
-  function b64dec(str) {
-    try { return JSON.parse(decodeURIComponent(escape(atob(str)))); }
-    catch (e) { return null; }
-  }
+  /* ---------- 配置存储（本机会话，不进网址） ---------- */
+  var CFG_KEY = 'diy_config_v1';
+  var UNLOCK_KEY = 'diy_unlock';
+  var FAIL_KEY = 'diy_fail';
+
   function isMobile() {
     var ua = navigator.userAgent || '';
     return /Android|iPhone|iPad|iPod|HarmonyOS|Mobile/i.test(ua) ||
       Math.min(window.innerWidth, window.innerHeight) < 620;
   }
-
-  /* 各主题原生基线（与页面内 CONFIG / 光效一致），避免跨主题串参数 */
   var M = isMobile();
   var BASELINES = {
     gold:     { particles: M ? 20000 : 42000, treeHeight: 23, treeRadius: 9.2, snow: 480,  snowSpeed: 0.9, cameraZ: 52, bloom: 0.72, exposure: 1.06, dpr: M ? 1.6 : 2 },
@@ -63,17 +58,9 @@
     if (f.indexOf('ice') === 0) return 'ice';
     return 'gold';
   }
-
-  function readHashConfig() {
-    var m = location.hash.match(/[#&]c=([^&]+)/);
-    if (!m) return null;
-    return b64dec(m[1]);
-  }
-
   function isThemePage() {
     return /(dream-gold|dream|classic|ice)\.html/i.test(location.pathname);
   }
-
   function freshCfg(theme) {
     var b = BASELINES[theme] || BASELINES.gold;
     return {
@@ -84,46 +71,42 @@
       greeting: 'Merry Christmas', photos: []
     };
   }
-
-  var hashCfg = readHashConfig();
-  var theme = currentTheme();
-
-  // 分享链接里的主题与当前文件不一致：跳到对应主题页并保留配置
-  if (hashCfg && hashCfg.theme && THEME_FILES[hashCfg.theme] && hashCfg.theme !== theme) {
-    location.replace(THEME_FILES[hashCfg.theme] + location.hash);
-    return;
+  function readSaved() {
+    try { return JSON.parse(sessionStorage.getItem(CFG_KEY) || 'null'); }
+    catch (e) { return null; }
+  }
+  function saveCfg(c) {
+    try { sessionStorage.setItem(CFG_KEY, JSON.stringify(c)); } catch (e) {}
   }
 
+  var theme = currentTheme();
   var cfg = freshCfg(theme);
-  if (hashCfg) {
-    Object.keys(hashCfg).forEach(function (k) { cfg[k] = hashCfg[k]; });
+  var saved = readSaved();
+  if (saved && typeof saved === 'object') {
+    Object.keys(saved).forEach(function (k) { cfg[k] = saved[k]; });
     if (!THEME_FILES[cfg.theme]) cfg.theme = theme;
   }
 
-  // 性能档：相对当前基线缩放（经典/冰雪粒子本来就少，不会被拉高）
   function applyPerfPreset(c) {
     var b = BASELINES[c.theme] || BASELINES.gold;
     if (c.perf === 'smooth') {
       c.particles = Math.round(b.particles * 0.6);
       c.snow = Math.round(b.snow * 0.6);
       c.bloom = Math.round(b.bloom * 0.7 * 100) / 100;
-      c.exposure = b.exposure;
-      c.dpr = 1.25;
+      c.exposure = b.exposure; c.dpr = 1.25;
     } else if (c.perf === 'ultra') {
       c.particles = Math.round(b.particles * 0.4);
       c.snow = Math.round(b.snow * 0.35);
-      c.bloom = 0;
-      c.exposure = Math.min(b.exposure, 1.0);
-      c.dpr = 1.0;
+      c.bloom = 0; c.exposure = Math.min(b.exposure, 1.0); c.dpr = 1.0;
     } else {
       c.particles = b.particles; c.snow = b.snow; c.bloom = b.bloom;
       c.exposure = b.exposure; c.dpr = b.dpr;
     }
   }
-  if (hashCfg) applyPerfPreset(cfg);
+  if (saved) applyPerfPreset(cfg);
 
-  // 只有带定制 hash 时才覆盖页面原生参数；普通访问完全保持原样
-  if (hashCfg) {
+  // 只有存在已保存配置时才覆盖页面原生参数
+  if (saved) {
     window.__DIY_CONFIG__ = cfg;
     window.__DIY_PHOTOS__ = Array.isArray(cfg.photos) ? cfg.photos : [];
     window.__BLOOM__ = cfg.bloom;
@@ -144,13 +127,8 @@
   });
 
   /* ---------- 邀请码门禁 ---------- */
-  var UNLOCK_KEY = 'diy_unlock';
-  var FAIL_KEY = 'diy_fail';
   function locked() { return (parseInt(sessionStorage.getItem(FAIL_KEY) || '0', 10) >= 5); }
-  function unlocked() {
-    return sessionStorage.getItem(UNLOCK_KEY) === '1';
-  }
-  // 手动输入邀请码校验；返回 {ok,msg}
+  function unlocked() { return sessionStorage.getItem(UNLOCK_KEY) === '1'; }
   function tryCode(code) {
     if (locked()) return { ok: false, msg: '错误次数过多，本次已锁定，请关闭页面重开或联系作者' };
     if (validCode(code) > 0) {
@@ -202,7 +180,7 @@
     });
   }
 
-  /* ---------- 打赏 ---------- */
+  /* ---------- 打赏（仅首页） ---------- */
   function buildDonate() {
     if ($('#donate-fab')) return;
     var fab = el('div', '', '☕ 请喝杯奶茶');
@@ -240,7 +218,7 @@
         '<input id="diy-code-input" class="diy-code" inputmode="numeric" maxlength="6" placeholder="6 位邀请码" autocomplete="off">' +
         '<div class="diy-gate-err" id="diy-code-err"></div>' +
         '<div class="diy-actions">' +
-        '<button class="diy-primary" id="diy-code-ok">解锁并定制</button>' +
+        '<button class="diy-primary" id="diy-code-ok">解锁并进入</button>' +
         '<button class="diy-ghost" id="diy-code-cancel">取消</button>' +
         '</div>';
       mask.appendChild(card);
@@ -254,7 +232,7 @@
         var res = tryCode(code);
         if (res.ok) {
           close();
-          toast('已解锁，开始定制吧');
+          toast('已解锁，正在进入…');
           if (typeof onSuccess === 'function') onSuccess();
         } else {
           err.textContent = res.msg;
@@ -275,7 +253,7 @@
     setTimeout(function () { input2.focus(); }, 300);
   }
 
-  /* ---------- DIY 面板 ---------- */
+  /* ---------- DIY 面板（树页面内） ---------- */
   var sliderRefs = {};
   function rangeRow(parent, label, key, min, max, step, fmt) {
     var row = el('div', 'diy-row');
@@ -328,16 +306,13 @@
     var sheet = el('div', 'diy-sheet');
     sheet.innerHTML =
       '<h3>定制你的圣诞树</h3>' +
-      '<div class="sub">调好后点「应用并生成链接」，把链接发给朋友，他们打开就是你的版本。</div>';
+      '<div class="sub">调好后点「应用并生效」，会在当前这棵树上刷新；主题可直接切换。</div>';
 
     var gPerf = el('div', 'diy-group');
     gPerf.innerHTML = '<div class="gt">⚡ 性能模式（手机卡顿先选流畅）</div>';
     segRow(gPerf, '档位', [
       { v: 'auto', t: '自动' }, { v: 'smooth', t: '流畅' }, { v: 'ultra', t: '极致省电' }
-    ], 'perf', function () {
-      applyPerfPreset(cfg);
-      refreshSliders();
-    });
+    ], 'perf', function () { applyPerfPreset(cfg); refreshSliders(); });
     sheet.appendChild(gPerf);
 
     var gShape = el('div', 'diy-group');
@@ -357,10 +332,9 @@
       { v: 'gold', t: '鎏金' }, { v: 'dream', t: '星夜' },
       { v: 'classic', t: '经典' }, { v: 'ice', t: '冰雪' }
     ], 'theme', function (t) {
-      // 在树页面切换主题：立即带配置跳转；在首页只记录选择，点「应用」再进入
-      if (isThemePage()) {
-        location.href = THEME_FILES[t] + '#c=' + b64enc(cfg);
-      }
+      cfg.theme = t;
+      saveCfg(cfg);
+      location.href = THEME_FILES[t]; // 干净网址，不带任何参数
     });
     sheet.appendChild(gAtmo);
 
@@ -408,17 +382,16 @@
     });
     gPhoto.appendChild(photoBox);
     gPhoto.appendChild(fileInput);
-    gPhoto.appendChild(el('div', 'diy-note', '照片会压缩后编码进链接，建议选竖版/方形；音乐因体积过大暂不支持。'));
+    gPhoto.appendChild(el('div', 'diy-note', '照片会保存在本机浏览器；音乐因体积过大暂不支持。'));
     sheet.appendChild(gPhoto);
     renderPhotos();
 
     var actions = el('div', 'diy-actions');
-    var apply = el('button', 'diy-primary', '应用并生成链接');
-    var copy = el('button', 'diy-ghost', '复制链接');
+    var apply = el('button', 'diy-primary', '应用并生效');
     var reset = el('button', 'diy-ghost', '恢复默认');
-    actions.appendChild(apply); actions.appendChild(copy); actions.appendChild(reset);
+    actions.appendChild(apply); actions.appendChild(reset);
     sheet.appendChild(actions);
-    sheet.appendChild(el('div', 'diy-note', '点「应用并生成链接」会进入你选的树；链接只包含你的配置，不含邀请码。别人打开即可玩，也能继续用手势。'));
+    sheet.appendChild(el('div', 'diy-note', '粒子、树高、照片等改动会在当前树上快速刷新；主题切换会进入对应页面。'));
 
     var close = el('button', 'diy-ghost diy-close', '关闭');
     close.style.marginTop = '10px';
@@ -432,46 +405,18 @@
     close.addEventListener('click', shut);
     mask.addEventListener('click', function (e) { if (e.target === mask) shut(); });
 
-    function shareUrl() {
-      var base = location.origin + location.pathname.substring(0, location.pathname.lastIndexOf('/') + 1);
-      return base + THEME_FILES[cfg.theme] + '#c=' + b64enc(cfg);
-    }
     apply.addEventListener('click', function () {
-      var hash = '#c=' + b64enc(cfg);
-      if (isThemePage()) {
-        history.replaceState(null, '', hash);
-        toast('已应用，正在刷新…');
-        setTimeout(function () { location.reload(); }, 500);
-      } else {
-        // 首页：带着配置直接进入所选主题
-        location.href = THEME_FILES[cfg.theme] + hash;
-      }
-    });
-    copy.addEventListener('click', function () {
-      var url = shareUrl();
-      var done = function () { toast('专属链接已复制，去发给朋友吧'); };
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(url).then(done).catch(function () { fallbackCopy(url, done); });
-      } else fallbackCopy(url, done);
+      saveCfg(cfg);
+      toast('正在应用…');
+      setTimeout(function () { location.reload(); }, 450);
     });
     reset.addEventListener('click', function () {
-      cfg = freshCfg(cfg.theme);
-      applyPerfPreset(cfg);
-      refreshSliders();
-      gin.value = cfg.greeting;
-      renderPhotos();
-      toast('已恢复默认，点「应用」生效');
+      try { sessionStorage.removeItem(CFG_KEY); } catch (e) {}
+      toast('已恢复默认，正在刷新…');
+      setTimeout(function () { location.reload(); }, 400);
     });
 
     return open;
-  }
-
-  function fallbackCopy(text, done) {
-    var ta = document.createElement('textarea');
-    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
-    document.body.appendChild(ta); ta.select();
-    try { document.execCommand('copy'); done(); } catch (e) { prompt('复制链接：', text); }
-    document.body.removeChild(ta);
   }
 
   /* ---------- 启动 ---------- */
@@ -481,26 +426,36 @@
       t.id = 'diy-toast';
       document.body.appendChild(t);
     }
-    // 定制入口与打赏都只放在首页（选树页）；进入具体树后不显示悬浮按钮
-    if (isThemePage()) return;
-    buildDonate();
 
+    if (!isThemePage()) {
+      // 首页：打赏 + 输码入口；输码成功后直接进鎏金
+      buildDonate();
+      var fab0 = el('div', '', '🎨 定制我的树');
+      fab0.id = 'diy-fab';
+      fab0.classList.add('show');
+      fab0.addEventListener('click', function () {
+        if (unlocked()) {
+          toast('已解锁，选一棵树进入即可定制');
+        } else {
+          openGate(function () { toast('解锁成功，选一棵树进入即可定制'); });
+        }
+      });
+      document.body.appendChild(fab0);
+      return;
+    }
+
+    // 树页面：仅解锁后显示定制按钮
+    if (!unlocked()) return;
     var fab = el('div', '', '🎨 定制我的树');
     fab.id = 'diy-fab';
     fab.classList.add('show');
     fab.addEventListener('click', function () {
-      if (unlocked()) {
-        if (!openPanel) openPanel = buildPanel();
-        openPanel();
-      } else {
-        openGate(function () {
-          if (!openPanel) openPanel = buildPanel();
-          openPanel();
-        });
-      }
+      if (!openPanel) openPanel = buildPanel();
+      openPanel();
     });
     document.body.appendChild(fab);
   }
+
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);
   } else init();
