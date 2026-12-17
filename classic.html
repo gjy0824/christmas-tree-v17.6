@@ -126,8 +126,8 @@ h1 { word-break: break-word; }
     #webcam-wrapper { width: 120px; height: 90px; bottom: 12px; right: 12px; }
 }
 </style>
-<link rel="stylesheet" href="assets/diy.css?v=20261217d">
-<script src="assets/diy.js?v=20261217d"></script>
+<link rel="stylesheet" href="assets/diy.css?v=20261217e">
+<script src="assets/diy.js?v=20261217e"></script>
 </head>
 <body>
     <script>
@@ -418,6 +418,32 @@ h1 { word-break: break-word; }
             });
           }
         } catch (e) { console.warn('DIY config apply failed:', e); }
+
+        // ===== DIY 自由配色工具（按颜色独立开关）=====
+        function __diyCfg() { return window.__DIY_CONFIG__ || null; }
+        function __diyField(key) {
+            var c = __diyCfg();
+            if (!c) return false;
+            var on = c[key + 'On'];
+            if (on === undefined) on = c.colorsOn;
+            return !!on;
+        }
+        function __diyHex(hex, dl, ds) {
+            var col = new THREE.Color(hex); var h = {}; col.getHSL(h);
+            col.setHSL(h.h, Math.max(0, Math.min(1, h.s + (ds || 0))), Math.max(0, Math.min(1, h.l + (dl || 0))));
+            return col.getHex();
+        }
+        function __diyColor(key, fallback) {
+            var c = __diyCfg();
+            if (c && c[key] && __diyField(key)) return new THREE.Color(c[key]).getHex();
+            return fallback;
+        }
+        function __diySize() {
+            var c = __diyCfg();
+            var v = c && c.ornamentSize;
+            return (v && v > 0) ? v : 1;
+        }
+
         const STATE = { mode: 'TREE', focusTarget: null, hand: { detected: false, x: 0, y: 0 }, rotation: { x: 0, y: 0 }, photoIndex: -1, hasExpandedOnce: false, interactionEnabled: false };
         let scene, camera, renderer, composer, mainGroup; 
         let clock = new THREE.Clock();
@@ -582,6 +608,22 @@ h1 { word-break: break-word; }
             const greenMat = new THREE.MeshStandardMaterial({ color: CONFIG.colors.green, metalness: 0.2, roughness: 0.8, emissive: 0x002200, emissiveIntensity: 0.3 });
             const redMat = new THREE.MeshPhysicalMaterial({ color: CONFIG.colors.red, metalness: 0.3, roughness: 0.2, clearcoat: 1.0 });
 
+            if (__diyField('treeColor')) {
+                var __tc = __diyColor('treeColor', 0x03180a);
+                greenMat.color.setHex(__tc);
+                greenMat.emissive.setHex(__diyHex(__tc, -0.35, 0));
+            }
+            if (__diyField('lightColor')) {
+                var __lc = __diyColor('lightColor', 0xffd966);
+                goldMat.color.setHex(__lc);
+                goldMat.emissive.setHex(__diyHex(__lc, -0.30, 0));
+            }
+            if (__diyField('ornamentColor')) {
+                var __oc = __diyColor('ornamentColor', 0x990000);
+                redMat.color.setHex(__oc);
+                redMat.emissive.setHex(__diyHex(__oc, -0.32, 0));
+            }
+
             for (let i = 0; i < CONFIG.particles.count; i++) {
                 const rand = Math.random();
                 let mesh, type;
@@ -589,14 +631,20 @@ h1 { word-break: break-word; }
                 else if (rand < 0.7) { mesh = new THREE.Mesh(boxGeo, goldMat); type = 'GOLD_BOX'; }
                 else if (rand < 0.9) { mesh = new THREE.Mesh(sphereGeo, goldMat); type = 'GOLD_SPHERE'; }
                 else { mesh = new THREE.Mesh(sphereGeo, redMat); type = 'RED'; }
-                const s = 0.4 + Math.random() * 0.5;
+                let s = 0.4 + Math.random() * 0.5;
+                // 挂饰大小只作用于金/红装饰粒子，不缩放绿色树身方块
+                if (type !== 'BOX') s *= __diySize();
                 mesh.scale.set(s,s,s);
                 mesh.rotation.set(Math.random()*6, Math.random()*6, Math.random()*6);
                 mainGroup.add(mesh);
                 particleSystem.push(new Particle(mesh, type, false));
             }
             const starGeo = new THREE.OctahedronGeometry(1.2, 0);
-            const starMat = new THREE.MeshStandardMaterial({ color: 0xffdd88, emissive: 0xffaa00, emissiveIntensity: 1.0, metalness: 1.0, roughness: 0 });
+            const starMat = new THREE.MeshStandardMaterial({ color: __diyColor('lightColor', 0xffdd88), emissive: 0xffaa00, emissiveIntensity: 1.0, metalness: 1.0, roughness: 0 });
+            if (__diyField('lightColor')) {
+                var __sl = __diyColor('lightColor', 0xffdd88);
+                starMat.emissive.setHex(__diyHex(__sl, -0.18, 0));
+            }
             const star = new THREE.Mesh(starGeo, starMat);
             star.position.set(0, CONFIG.particles.treeHeight/2 + 1.2, 0);
             mainGroup.add(star);
