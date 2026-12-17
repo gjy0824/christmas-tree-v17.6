@@ -1,0 +1,107 @@
+/* 圣诞树 DIY 面板 / 打赏 / 邀请码门禁 —— 共享样式 */
+:root{
+  --diy-gold:#f5c966; --diy-gold-soft:#ffe6a3; --diy-bg:rgba(18,12,8,.92);
+  --diy-line:rgba(240,200,130,.22); --diy-text:#efe3cc; --diy-dim:#b09a7a;
+}
+#diy-fab{
+  position:fixed; right:14px; bottom:14px; z-index:9998;
+  display:none; align-items:center; gap:7px;
+  padding:11px 16px; border-radius:999px; cursor:pointer;
+  background:linear-gradient(135deg,#8a5a1e,#d9a94e); color:#1d1206;
+  font:600 14px/1 "Microsoft YaHei",system-ui,sans-serif;
+  border:1px solid rgba(255,230,163,.55); box-shadow:0 8px 26px rgba(0,0,0,.45);
+  -webkit-tap-highlight-color:transparent;
+}
+#diy-fab.show{display:flex;}
+#diy-fab:active{transform:scale(.96);}
+#donate-fab{
+  position:fixed; left:14px; bottom:14px; z-index:9998;
+  display:flex; align-items:center; gap:7px;
+  padding:10px 15px; border-radius:999px; cursor:pointer;
+  background:rgba(20,14,9,.72); color:var(--diy-gold-soft);
+  font:500 13px/1 "Microsoft YaHei",system-ui,sans-serif;
+  border:1px solid var(--diy-line); backdrop-filter:blur(6px);
+  -webkit-tap-highlight-color:transparent;
+}
+#donate-fab:active{transform:scale(.96);}
+.diy-mask{
+  position:fixed; inset:0; z-index:10000; display:none;
+  background:rgba(5,3,2,.62); backdrop-filter:blur(3px);
+}
+.diy-mask.open{display:block;}
+.diy-sheet{
+  position:fixed; left:0; right:0; bottom:0; z-index:10001;
+  max-height:88vh; overflow-y:auto; -webkit-overflow-scrolling:touch;
+  background:var(--diy-bg); color:var(--diy-text);
+  border-top:1px solid var(--diy-line); border-radius:20px 20px 0 0;
+  padding:18px 18px calc(22px + env(safe-area-inset-bottom));
+  transform:translateY(105%); transition:transform .28s cubic-bezier(.2,.8,.25,1);
+  font:14px/1.6 "Microsoft YaHei",system-ui,sans-serif;
+  box-shadow:0 -12px 40px rgba(0,0,0,.55);
+}
+.diy-sheet.open{transform:translateY(0);}
+.diy-sheet h3{margin:0 0 4px; font-size:18px; color:var(--diy-gold-soft); letter-spacing:1px;}
+.diy-sheet .sub{color:var(--diy-dim); font-size:12px; margin-bottom:14px;}
+.diy-group{border:1px solid var(--diy-line); border-radius:14px; padding:12px 13px; margin-bottom:12px; background:rgba(255,255,255,.025);}
+.diy-group > .gt{font-size:13px; color:var(--diy-gold); margin-bottom:10px; letter-spacing:.5px;}
+.diy-row{display:flex; align-items:center; justify-content:space-between; gap:12px; margin:9px 0;}
+.diy-row label{color:var(--diy-text); font-size:13px; flex:0 0 auto;}
+.diy-row .val{color:var(--diy-gold-soft); font-variant-numeric:tabular-nums; font-size:12px; min-width:42px; text-align:right;}
+.diy-row input[type=range]{flex:1 1 auto; accent-color:var(--diy-gold); height:26px;}
+.diy-row input[type=text]{
+  flex:1 1 auto; min-width:0; background:rgba(0,0,0,.35); border:1px solid var(--diy-line);
+  color:var(--diy-text); border-radius:9px; padding:9px 11px; font-size:13px; outline:none;
+}
+.diy-seg{display:flex; gap:7px; flex-wrap:wrap;}
+.diy-seg button{
+  flex:1 1 auto; min-width:64px; padding:9px 8px; border-radius:10px; cursor:pointer;
+  background:rgba(255,255,255,.05); color:var(--diy-dim); border:1px solid var(--diy-line);
+  font:500 12.5px/1.2 "Microsoft YaHei",sans-serif;
+}
+.diy-seg button.on{background:linear-gradient(135deg,#8a5a1e,#d9a94e); color:#1d1206; border-color:transparent;}
+.diy-photos{display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;}
+.diy-photo{position:relative; width:64px; height:64px; border-radius:9px; overflow:hidden; border:1px solid var(--diy-line);}
+.diy-photo img{width:100%;height:100%;object-fit:cover;}
+.diy-photo .x{position:absolute; top:2px; right:2px; width:18px;height:18px;border-radius:50%;
+  background:rgba(0,0,0,.65); color:#fff; border:none; font-size:11px; line-height:18px; padding:0; cursor:pointer;}
+.diy-addphoto{width:64px;height:64px;border:1px dashed var(--diy-line);border-radius:9px;color:var(--diy-dim);
+  display:flex;align-items:center;justify-content:center;font-size:24px;cursor:pointer;background:transparent;}
+.diy-actions{display:flex; gap:9px; margin-top:6px;}
+.diy-actions button{flex:1; padding:13px 10px; border-radius:12px; cursor:pointer; font:600 14px/1 "Microsoft YaHei",sans-serif;}
+.diy-primary{background:linear-gradient(135deg,#8a5a1e,#e0b45c); color:#1d1206; border:1px solid rgba(255,230,163,.5);}
+.diy-ghost{background:rgba(255,255,255,.06); color:var(--diy-text); border:1px solid var(--diy-line);}
+.diy-note{font-size:11.5px; color:var(--diy-dim); line-height:1.7; margin:8px 2px 0;}
+.diy-toast{
+  position:fixed; left:50%; bottom:84px; transform:translateX(-50%) translateY(10px);
+  background:rgba(0,0,0,.85); color:var(--diy-gold-soft); border:1px solid var(--diy-line);
+  padding:10px 16px; border-radius:999px; font-size:13px; z-index:10003; opacity:0; pointer-events:none;
+  transition:.25s; max-width:86vw; text-align:center;
+}
+.diy-toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+/* 打赏弹窗 */
+.donate-card{max-width:340px; margin:0 auto; text-align:center;}
+.donate-card h3{color:var(--diy-gold-soft);}
+.donate-card .qr{width:240px; height:240px; margin:14px auto 8px; border-radius:14px; overflow:hidden;
+  background:#fff; padding:10px; box-sizing:border-box;}
+.donate-card .qr img{width:100%;height:100%;object-fit:contain;}
+.donate-card p{color:var(--diy-dim); font-size:12.5px; margin:6px 0 14px;}
+.donate-close{width:100%;}
+@media (min-width:720px){
+  .diy-sheet{left:50%; right:auto; width:560px; transform:translate(-50%,105%); border-radius:20px;}
+  .diy-sheet.open{transform:translate(-50%,0);}
+}
+/* 邀请码输入 */
+.gate-card{max-width:380px; margin:0 auto;}
+.diy-code{
+  width:100%; box-sizing:border-box; text-align:center; letter-spacing:10px;
+  font-size:26px; font-weight:700; color:var(--diy-gold-soft);
+  background:rgba(0,0,0,.35); border:1px solid var(--diy-line); border-radius:12px;
+  padding:14px 12px; outline:none; margin:6px 0 4px;
+}
+.diy-code:focus{border-color:var(--diy-gold);}
+.diy-gate-err{color:#ff9b8a; font-size:12.5px; min-height:18px; margin:2px 0 8px; text-align:center;}
+.diy-code.shake{animation:diyShake .35s; border-color:#e06a55;}
+@keyframes diyShake{
+  0%,100%{transform:translateX(0);} 20%{transform:translateX(-7px);}
+  40%{transform:translateX(7px);} 60%{transform:translateX(-5px);} 80%{transform:translateX(5px);}
+}
