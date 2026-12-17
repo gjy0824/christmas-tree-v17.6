@@ -135,8 +135,8 @@ h1 { word-break: break-word; }
     #webcam-wrapper { width: 120px; height: 90px; bottom: 12px; right: 12px; }
 }
 </style>
-<link rel="stylesheet" href="assets/diy.css?v=20261217d">
-<script src="assets/diy.js?v=20261217d"></script>
+<link rel="stylesheet" href="assets/diy.css?v=20261217e">
+<script src="assets/diy.js?v=20261217e"></script>
 </head>
 <body>
     <script>
@@ -552,6 +552,27 @@ h1 { word-break: break-word; }
             });
           }
         } catch (e) { console.warn('DIY config apply failed:', e); }
+
+        // ===== DIY 自由配色工具（按颜色独立开关）=====
+        function __diyCfg() { return window.__DIY_CONFIG__ || null; }
+        function __diyField(key) {
+            var c = __diyCfg();
+            if (!c) return false;
+            var on = c[key + 'On'];
+            if (on === undefined) on = c.colorsOn;
+            return !!on;
+        }
+        function __diyHex(hex, dl, ds) {
+            var col = new THREE.Color(hex); var h = {}; col.getHSL(h);
+            col.setHSL(h.h, Math.max(0, Math.min(1, h.s + (ds || 0))), Math.max(0, Math.min(1, h.l + (dl || 0))));
+            return col.getHex();
+        }
+        function __diyColor(key, fallback) {
+            var c = __diyCfg();
+            if (c && c[key] && __diyField(key)) return new THREE.Color(c[key]).getHex();
+            return fallback;
+        }
+
         const STATE = { mode: 'TREE', focusTarget: null, hand: { detected: false, x: 0, y: 0 }, rotation: { x: 0, y: 0 }, photoIndex: -1, hasExpandedOnce: false, interactionEnabled: false };
 
         let scene, camera, renderer, composer, mainGroup;
@@ -799,6 +820,24 @@ h1 { word-break: break-word; }
                     rose: 0xffb8d2
                 };
 
+                if (__diyField('treeColor')) {
+                    var __tc = __diyColor('treeColor', 0x62d996);
+                    PAL.deep = __diyHex(__tc, -0.30, -0.05);
+                    PAL.pine = __diyHex(__tc, -0.10, 0.0);
+                    PAL.mid  = __diyHex(__tc,  0.10, 0.05);
+                }
+                if (__diyField('lightColor')) {
+                    var __lc = __diyColor('lightColor', 0xffd08a);
+                    PAL.gold = __lc;
+                    PAL.glow = __diyHex(__lc, 0.10, 0.0);
+                    PAL.warm = __diyHex(__lc, 0.20, 0.0);
+                }
+                if (__diyField('ornamentColor')) {
+                    var __oc = __diyColor('ornamentColor', 0xd2bbff);
+                    PAL.violet = __oc;
+                    PAL.rose = __diyHex(__oc, 0.12, 0.05);
+                }
+
                 const pickColor = (nearSurface) => {
                     const r = Math.random();
                     if (nearSurface) {
@@ -970,7 +1009,7 @@ h1 { word-break: break-word; }
             // 灯带本体：细管，加色发光
             const tubeGeo = new THREE.TubeGeometry(curve, 640, 0.034, 6, false);
             const tubeMat = new THREE.MeshBasicMaterial({
-                color: 0xffcf8a, transparent: true, opacity: 0.20,
+                color: __diyColor('lightColor', 0xffcf8a), transparent: true, opacity: 0.20,
                 blending: THREE.AdditiveBlending, depthWrite: false, fog: false
             });
             ribbonTube = new THREE.Mesh(tubeGeo, tubeMat);
@@ -986,7 +1025,7 @@ h1 { word-break: break-word; }
             const dGeo = new THREE.BufferGeometry();
             dGeo.setAttribute('position', new THREE.BufferAttribute(dpos, 3));
             const dMat = new THREE.PointsMaterial({
-                size: 0.30, map: GLOW_TEX, color: 0xfff6e0,
+                size: 0.30, map: GLOW_TEX, color: __diyColor('lightColor', 0xfff6e0),
                 transparent: true, opacity: 0.60,
                 blending: THREE.AdditiveBlending, depthWrite: false, fog: false
             });
