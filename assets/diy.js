@@ -87,7 +87,8 @@
       colorsOn: false,
       treeColor: '#c98f2c', ornamentColor: '#c4182a', lightColor: '#ffc247',
       treeOn: false, ornamentOn: false, lightOn: false,
-      ornamentCount: 0, ornamentSize: 1
+      ornamentCount: 0, ornamentSize: 1,
+      treeShape: 'fir', ornamentKind: 'ball'
     };
   }
   function readSaved() {
@@ -382,6 +383,10 @@
     rangeRow(gShape, '胖瘦', 'treeRadius', 7, 11, 0.2, function (v) { return v.toFixed(1); });
     rangeRow(gShape, '雪花数量', 'snow', 0, 3000, 50, function (v) { return String(v); });
     rangeRow(gShape, '雪花速度', 'snowSpeed', 0.2, 6, 0.1, function (v) { return v.toFixed(1); });
+    segRow(gShape, '树形状', [
+      { v: 'fir', t: '冷杉' }, { v: 'round', t: '圆润' },
+      { v: 'wide', t: '扁宽' }, { v: 'spiral', t: '螺旋' }
+    ], 'treeShape', function () { saveCfg(cfg); });
     sheet.appendChild(gShape);
 
     var gAtmo = el('div', 'diy-group');
@@ -406,6 +411,10 @@
     colorRow(gColor, '树身颜色', 'treeColor', native.tree);
     colorRow(gColor, ornamentLabel, 'ornamentColor', native.ornament);
     colorRow(gColor, '灯光颜色', 'lightColor', native.light);
+    segRow(gColor, '挂件类型', [
+      { v: 'ball', t: '圆球' }, { v: 'star', t: '五角星' },
+      { v: 'gift', t: '礼物盒' }, { v: 'bell', t: '铃铛' }
+    ], 'ornamentKind', function () { saveCfg(cfg); });
     if (cap.count) {
       rangeRow(gColor, '挂饰数量', 'ornamentCount', 0, 140, 2, function (v) { return v === 0 ? '自动' : String(v); });
     }
