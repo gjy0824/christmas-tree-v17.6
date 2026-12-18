@@ -126,8 +126,8 @@ h1 { word-break: break-word; }
     #webcam-wrapper { width: 120px; height: 90px; bottom: 12px; right: 12px; }
 }
 </style>
-<link rel="stylesheet" href="assets/diy.css?v=20261217f">
-<script src="assets/diy.js?v=20261217f"></script>
+<link rel="stylesheet" href="assets/diy.css?v=20261217g">
+<script src="assets/diy.js?v=20261217g"></script>
 </head>
 <body>
     <script>
@@ -443,6 +443,14 @@ h1 { word-break: break-word; }
             var v = c && c.ornamentSize;
             return (v && v > 0) ? v : 1;
         }
+        function __diyShape() {
+            var c = __diyCfg(); var s = c && c.treeShape;
+            return (s === 'round' || s === 'wide' || s === 'spiral') ? s : 'fir';
+        }
+        function __diyKind() {
+            var c = __diyCfg(); var k = c && c.ornamentKind;
+            return (k === 'star' || k === 'gift' || k === 'bell') ? k : 'ball';
+        }
 
         const STATE = { mode: 'TREE', focusTarget: null, hand: { detected: false, x: 0, y: 0 }, rotation: { x: 0, y: 0 }, photoIndex: -1, hasExpandedOnce: false, interactionEnabled: false };
         let scene, camera, renderer, composer, mainGroup; 
@@ -636,6 +644,23 @@ h1 { word-break: break-word; }
             const greenMat = new THREE.MeshStandardMaterial({ color: CONFIG.colors.green, metalness: 0.2, roughness: 0.8, emissive: 0x002200, emissiveIntensity: 0.3 });
             const redMat = new THREE.MeshPhysicalMaterial({ color: CONFIG.colors.red, metalness: 0.3, roughness: 0.2, clearcoat: 1.0 });
 
+            const KIND = __diyKind();
+            function starDecorGeo() {
+                const shape = new THREE.Shape();
+                const spikes = 5;
+                for (let i = 0; i < spikes * 2; i++) {
+                    const rad = (i % 2 === 0) ? 1 : 0.42;
+                    const ang = -Math.PI / 2 + i * Math.PI / spikes;
+                    const x = Math.cos(ang) * rad, y = Math.sin(ang) * rad;
+                    if (i === 0) shape.moveTo(x, y); else shape.lineTo(x, y);
+                }
+                shape.closePath();
+                const sg = new THREE.ExtrudeGeometry(shape, { depth: 0.3, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.05, bevelSegments: 1 });
+                sg.translate(0, 0, -0.15); return sg;
+            }
+            const bellGeo = new THREE.CylinderGeometry(0.34, 0.84, 1, 14);
+            const decorGeo = KIND === 'star' ? starDecorGeo() : KIND === 'gift' ? boxGeo : KIND === 'bell' ? bellGeo : sphereGeo;
+
             if (__diyField('treeColor')) {
                 var __tc = __diyColor('treeColor', 0x03180a);
                 greenMat.color.setHex(__tc);
@@ -656,9 +681,7 @@ h1 { word-break: break-word; }
                 const rand = Math.random();
                 let mesh, type;
                 if (rand < 0.4) { mesh = new THREE.Mesh(boxGeo, greenMat); type = 'BOX'; }
-                else if (rand < 0.7) { mesh = new THREE.Mesh(boxGeo, goldMat); type = 'GOLD_BOX'; }
-                else if (rand < 0.9) { mesh = new THREE.Mesh(sphereGeo, goldMat); type = 'GOLD_SPHERE'; }
-                else { mesh = new THREE.Mesh(sphereGeo, redMat); type = 'RED'; }
+                else { mesh = new THREE.Mesh(decorGeo, Math.random() < 0.5 ? goldMat : redMat); type = 'DECOR'; }
                 let s = 0.4 + Math.random() * 0.5;
                 // 挂饰大小只作用于金/红装饰粒子，不缩放绿色树身方块
                 if (type !== 'BOX') s *= __diySize();
@@ -708,12 +731,19 @@ h1 { word-break: break-word; }
                 this.posScatter = new THREE.Vector3();
                 
                 const h = CONFIG.particles.treeHeight;
+                const R = CONFIG.particles.treeRadius;
                 let t = Math.pow(Math.random(), 1.5);
                 const y = (t * h) - h/2;
-                let rMax = CONFIG.particles.treeRadius * (1.0 - t);
-                if (rMax < 0.5) rMax = 0.5;
-                const r = rMax * (0.2 + 0.8 * Math.sqrt(Math.random())); 
-                const angle = t * 60 * Math.PI + Math.random() * Math.PI * 2;
+                const SHAPE = __diyShape();
+                let rb, spiral = 0;
+                if (SHAPE === 'round') { const ny = (t - 0.08) / 0.84; rb = R * Math.sqrt(Math.max(0, 1 - ny * ny)); }
+                else if (SHAPE === 'wide') { rb = R * Math.pow(1 - t, 0.62); }
+                else if (SHAPE === 'spiral') { rb = R * 0.60 * Math.pow(1 - t, 0.80); spiral = 4.5; }
+                else { rb = R * (1.0 - t); }
+                if (rb < 0.5) rb = 0.5;
+                const r = rb * (0.2 + 0.8 * Math.sqrt(Math.random()));
+                let angle = t * 60 * Math.PI + Math.random() * Math.PI * 2;
+                if (spiral) angle += t * spiral * Math.PI * 2;
                 this.posTree.set(Math.cos(angle)*r, y, Math.sin(angle)*r);
 
                 let rScatter = 10 + Math.random() * 15;
