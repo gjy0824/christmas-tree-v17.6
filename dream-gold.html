@@ -1452,6 +1452,14 @@ h1 { word-break: break-word; }
         });
 
         window.initMediaPipeModule = async function (existingStream) {
+            // 超时兜底：75 秒仍在加载则判失败，避免一直转圈
+            setTimeout(function () {
+                if (/^加载中/.test(DIAG.model)) {
+                    DIAG.model = '加载超时';
+                    DIAG.err = '模型加载超过 75 秒，请检查网络后刷新重试';
+                    updateDiag();
+                }
+            }, 75000);
             // 手势库按需加载：先试本地 vendor，失败再回退 CDN；模型/wasm 同理
             let FilesetResolver, HandLandmarker;
             var BUNDLE = [
@@ -1478,6 +1486,8 @@ h1 { word-break: break-word; }
                 const MP = await importBundle(BUNDLE);
                 FilesetResolver = MP.FilesetResolver;
                 HandLandmarker = MP.HandLandmarker;
+                DIAG.model = '加载中·WASM';
+                updateDiag();
             } catch (e) {
                 DIAG.model = '手势库加载失败（不影响观赏）';
                 DIAG.err = String(e && e.message ? e.message : e);
@@ -1504,6 +1514,8 @@ h1 { word-break: break-word; }
                 try { vision = await FilesetResolver.forVisionTasks(WASM[wi]); break; }
                 catch (e) { lastInitErr = e; }
             }
+            DIAG.model = '加载中·模型';
+            updateDiag();
             var makeOpts = function (delegate, modelPath) {
                 return {
                     baseOptions: { modelAssetPath: modelPath, delegate: delegate },
