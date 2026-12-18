@@ -135,8 +135,8 @@ h1 { word-break: break-word; }
     #webcam-wrapper { width: 120px; height: 90px; bottom: 12px; right: 12px; }
 }
 </style>
-<link rel="stylesheet" href="assets/diy.css?v=20261217f">
-<script src="assets/diy.js?v=20261217f"></script>
+<link rel="stylesheet" href="assets/diy.css?v=20261217g">
+<script src="assets/diy.js?v=20261217g"></script>
 </head>
 <body>
     <script>
@@ -572,6 +572,14 @@ h1 { word-break: break-word; }
             if (c && c[key] && __diyField(key)) return new THREE.Color(c[key]).getHex();
             return fallback;
         }
+        function __diyShape() {
+            var c = __diyCfg(); var s = c && c.treeShape;
+            return (s === 'round' || s === 'wide' || s === 'spiral') ? s : 'fir';
+        }
+        function __diyKind() {
+            var c = __diyCfg(); var k = c && c.ornamentKind;
+            return (k === 'star' || k === 'gift' || k === 'bell') ? k : 'ball';
+        }
 
         const STATE = { mode: 'TREE', focusTarget: null, hand: { detected: false, x: 0, y: 0 }, rotation: { x: 0, y: 0 }, photoIndex: -1, hasExpandedOnce: false, interactionEnabled: false };
 
@@ -859,13 +867,28 @@ h1 { word-break: break-word; }
                     const t = Math.pow(Math.random(), 1.22);
                     const y = y0 + t * H;
 
-                    let rMax = R * Math.pow(1 - t, 0.94);
+                    let rMax, TIERS, tierScale, spiral = 0;
+                    const SHAPE = __diyShape();
+                    if (SHAPE === 'round') {
+                        const ny = (t - 0.08) / 0.84;
+                        rMax = R * Math.sqrt(Math.max(0, 1 - ny * ny));
+                        TIERS = 5;
+                        tierScale = (1 - 0.20 * ((t * TIERS) % 1)) * (1 + 0.03 * (Math.random() - 0.5));
+                    } else if (SHAPE === 'wide') {
+                        rMax = R * Math.pow(1 - t, 0.55);
+                        TIERS = 5;
+                        tierScale = (1 - 0.26 * ((t * TIERS) % 1)) * (1 + 0.035 * (Math.random() - 0.5));
+                    } else if (SHAPE === 'spiral') {
+                        rMax = R * 0.60 * Math.pow(1 - t, 0.80);
+                        TIERS = 6;
+                        tierScale = (1 - 0.22 * ((t * TIERS) % 1)) * (1 + 0.03 * (Math.random() - 0.5));
+                        spiral = 4.5;
+                    } else {
+                        rMax = R * Math.pow(1 - t, 0.94);
+                        TIERS = 7;
+                        tierScale = (1 - 0.34 * ((t * TIERS) % 1)) * (1 + 0.035 * (Math.random() - 0.5));
+                    }
                     if (rMax < 1.15) rMax = 1.15;
-
-                    // 分层的"裙边"：每一层半径向下收，层与层之间重置 —— 冷杉的分枝轮廓
-                    const TIERS = 7;
-                    const tp = (t * TIERS) % 1;
-                    const tierScale = (1 - 0.34 * tp) * (1 + 0.035 * (Math.random() - 0.5));
                     rMax *= tierScale;
 
                     // 表面偏置：大量点贴近轮廓立形，同时保留内部体积，避免"空心壳"
@@ -876,7 +899,8 @@ h1 { word-break: break-word; }
                     const frond = Math.pow(Math.random(), 2.6) * (nearSurface ? 1.9 : 0.7);
 
                     const r = rMax * shellF + frond;
-                    const a = Math.random() * Math.PI * 2;
+                    let a = Math.random() * Math.PI * 2;
+                    if (spiral) a += t * spiral * Math.PI * 2;
 
                     pos[i*3]   = Math.cos(a) * r;
                     pos[i*3+1] = y - frond * 0.62 + (Math.random() - 0.5) * 0.22;
