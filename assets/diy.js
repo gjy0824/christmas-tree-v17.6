@@ -297,21 +297,44 @@
       r.val.textContent = r.fmt(cfg[k]);
     });
   }
+  function normalizeHex(v) {
+    if (v == null) return null;
+    var s = String(v).trim().replace(/^#/, '').toLowerCase();
+    if (/^[0-9a-f]{3}$/.test(s)) {
+      s = s.split('').map(function (c) { return c + c; }).join('');
+    }
+    return /^[0-9a-f]{6}$/.test(s) ? '#' + s : null;
+  }
   function colorRow(parent, label, key, fallback) {
     var onKey = key.replace('Color', 'On');
     var row = el('div', 'diy-row');
     var lab = el('label', '', label);
+    var wrap = el('div', 'diy-color-wrap');
     var input = document.createElement('input');
     input.type = 'color';
-    var active = cfg.colorsOn || cfg[onKey];
-    input.value = (active && cfg[key]) ? cfg[key] : (fallback || '#ff0000');
     input.className = 'diy-color';
+    var hex = document.createElement('input');
+    hex.type = 'text';
+    hex.className = 'diy-hex';
+    hex.maxLength = 7;
+    hex.spellcheck = false;
+    hex.placeholder = '#RRGGBB';
+    var active = cfg.colorsOn || cfg[onKey];
+    var cur = normalizeHex((active && cfg[key]) ? cfg[key] : (fallback || '#ff0000')) || (fallback || '#ff0000');
+    input.value = cur; hex.value = cur;
+    function apply(val) { cfg[key] = val; cfg[onKey] = true; cfg.colorsOn = true; }
     input.addEventListener('input', function () {
-      cfg[key] = input.value;
-      cfg[onKey] = true;
-      cfg.colorsOn = true;
+      apply(input.value);
+      hex.value = input.value;
+      hex.classList.remove('bad');
     });
-    row.appendChild(lab); row.appendChild(input);
+    hex.addEventListener('input', function () {
+      var n = normalizeHex(hex.value);
+      if (n) { input.value = n; apply(n); hex.classList.remove('bad'); }
+      else { hex.classList.add('bad'); }
+    });
+    wrap.appendChild(input); wrap.appendChild(hex);
+    row.appendChild(lab); row.appendChild(wrap);
     parent.appendChild(row);
     return input;
   }
