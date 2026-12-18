@@ -764,6 +764,7 @@ h1 { word-break: break-word; }
             mainGroup.add(haze);
 
             createSnow();
+            createStarfield();
         }
 
         function addPhotoParticle(src, aspect) {
@@ -851,6 +852,46 @@ h1 { word-break: break-word; }
                 this.mesh.position.lerp(target, lerpSpeed * dt);
                 this.mesh.scale.lerp(new THREE.Vector3(s,s,s), 4.0 * dt);
             }
+        }
+
+        // ---------- 星空背景（轻量静态点层） ----------
+        function createStarfield() {
+            const cvs = document.createElement('canvas'); cvs.width = 32; cvs.height = 32;
+            const c2 = cvs.getContext('2d');
+            const gr = c2.createRadialGradient(16,16,0,16,16,16);
+            gr.addColorStop(0,'rgba(255,255,255,1)'); gr.addColorStop(0.5,'rgba(255,255,255,.6)'); gr.addColorStop(1,'rgba(255,255,255,0)');
+            c2.fillStyle = gr; c2.fillRect(0,0,32,32);
+            const glowTex = new THREE.CanvasTexture(cvs);
+            const palette = [0xf4fbff, 0xdcefff, 0xbfe6ff, 0x9fc8ff].map(h => new THREE.Color(h));
+            const layers = [
+                { n: 1100, size: 1.4, op: 0.8, radius: 180 },
+                { n: 140, size: 2.8, op: 0.95, radius: 170 }
+            ];
+            layers.forEach(L => {
+                const geo = new THREE.BufferGeometry();
+                const pos = new Float32Array(L.n*3);
+                const col = new Float32Array(L.n*3);
+                for (let i=0;i<L.n;i++){
+                    const th = Math.random()*Math.PI*2;
+                    const ph = Math.acos(2*Math.random()-1);
+                    const r = L.radius*(0.85+Math.random()*0.15);
+                    pos[i*3]   = r*Math.sin(ph)*Math.cos(th);
+                    pos[i*3+1] = r*Math.cos(ph);
+                    pos[i*3+2] = r*Math.sin(ph)*Math.sin(th);
+                    if (pos[i*3+1] < -30) pos[i*3+1] *= 0.2;
+                    const c = palette[Math.floor(Math.random()*palette.length)];
+                    col[i*3]=c.r; col[i*3+1]=c.g; col[i*3+2]=c.b;
+                }
+                geo.setAttribute('position', new THREE.BufferAttribute(pos,3));
+                geo.setAttribute('color', new THREE.BufferAttribute(col,3));
+                const mat = new THREE.PointsMaterial({
+                    size: L.size, map: glowTex, vertexColors: true,
+                    transparent: true, opacity: L.op,
+                    blending: THREE.AdditiveBlending, depthWrite: false,
+                    sizeAttenuation: false, fog: false
+                });
+                scene.add(new THREE.Points(geo, mat));
+            });
         }
 
         function createSnow() {
