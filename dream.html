@@ -1349,7 +1349,7 @@ h1 { word-break: break-word; }
 
         // ---------- 手势诊断面板 ----------
         const MODEL_T0 = performance.now();
-        const DIAG = { hand: false, ext: 0, pinch: '—', model: '加载中', err: '', frames: 0, delegate: '—', vw: 0, vh: 0, lm: 0 };
+        const DIAG = { hand: false, ext: 0, pinch: '—', model: '加载中', err: '', frames: 0, delegate: '—', vw: 0, vh: 0, lm: 0, stage: '启动', src: '—', wasm: '—', simd: '—' };
         window.__diag = DIAG;
         let diagVisible = true;
         function updateDiag() {
@@ -1360,6 +1360,9 @@ h1 { word-break: break-word; }
             el.textContent =
                 '摄像头　　' + (isCameraReady ? '已连接' : '未授权 / 不可用') + '\n' +
                 '识别模型　' + DIAG.model + (DIAG.model.indexOf('加载中') === 0 ? (' ' + Math.round((performance.now() - MODEL_T0) / 1000) + ' 秒' + (performance.now() - MODEL_T0 > 25000 ? '（网速慢，首次约需 1~2 分钟）' : '')) : '') + '\n' +
+                '加载阶段　' + DIAG.stage + '\n' +
+                '资源来源　' + DIAG.src + '\n' +
+                'WASM/SIMD　' + DIAG.wasm + ' / ' + DIAG.simd + '\n' +
                 '视频　　　' + DIAG.vw + '×' + DIAG.vh + '\n' +
                 '推理委托　' + DIAG.delegate + '\n' +
                 '检测到手　' + (DIAG.hand ? '是' : '否') + '\n' +
@@ -1379,7 +1382,9 @@ h1 { word-break: break-word; }
             setTimeout(function () {
                 if (/^加载中/.test(DIAG.model)) {
                     DIAG.model = '加载超时';
-                    DIAG.err = '模型加载超过 75 秒，请检查网络后刷新重试';
+                    var why = DIAG.stage;
+                    if (lastInitErr && lastInitErr.message) why += '：' + lastInitErr.message;
+                    DIAG.err = '卡在「' + why + '」；来源 ' + DIAG.src;
                     updateDiag();
                 }
             }, 75000);
@@ -1400,19 +1405,26 @@ h1 { word-break: break-word; }
             async function importBundle(list) {
                 var lastErr = null;
                 for (var i = 0; i < list.length; i++) {
-                    try { return await import(list[i]); }
+                    try { return { mod: await import(list[i]), idx: i }; }
                     catch (e) { lastErr = e; }
                 }
                 throw lastErr;
             }
+            DIAG.stage = '手势库加载';
             try {
-                const MP = await importBundle(BUNDLE);
+                var bp = await importBundle(BUNDLE);
+                const MP = bp.mod;
                 FilesetResolver = MP.FilesetResolver;
                 HandLandmarker = MP.HandLandmarker;
+                DIAG.src = 'bundle:' + (bp.idx === 0 ? '本地' : 'CDN');
+                DIAG.wasm = (typeof WebAssembly !== 'undefined') ? '可用' : '无WASM';
+                try { DIAG.simd = await MP.FilesetResolver.isSimdSupported() ? '支持' : '不支持'; } catch (se) { DIAG.simd = '未知'; }
                 DIAG.model = '加载中·WASM';
+                DIAG.stage = 'WASM 运行时';
                 updateDiag();
             } catch (e) {
                 DIAG.model = '手势库加载失败（不影响观赏）';
+                DIAG.stage = '手势库失败';
                 DIAG.err = String(e && e.message ? e.message : e);
                 updateDiag();
                 return;
@@ -1433,11 +1445,13 @@ h1 { word-break: break-word; }
             var mobile = /Android|iPhone|iPad|iPod|HarmonyOS|Mobile/i.test(navigator.userAgent);
             var order = mobile ? ['CPU', 'GPU'] : ['GPU', 'CPU'];
             var vision = null, lastInitErr = null;
+            DIAG.stage = 'WASM 运行时';
             for (var wi = 0; wi < WASM.length; wi++) {
-                try { vision = await FilesetResolver.forVisionTasks(WASM[wi]); break; }
+                try { vision = await FilesetResolver.forVisionTasks(WASM[wi]); DIAG.src += ' | wasm:' + (wi === 0 ? '本地' : 'CDN'); break; }
                 catch (e) { lastInitErr = e; }
             }
             DIAG.model = '加载中·模型';
+            DIAG.stage = '模型加载';
             updateDiag();
             var makeOpts = function (delegate, modelPath) {
                 return {
@@ -1454,9 +1468,11 @@ h1 { word-break: break-word; }
                     try {
                         handLandmarker = await HandLandmarker.createFromOptions(vision, makeOpts(order[di], MODEL[mi]));
                         DIAG.delegate = order[di];
+                        DIAG.src += ' | ' + order[di] + ':' + (mi === 0 ? '本地' : 'CDN');
                         DIAG.model = order[di] === 'GPU' ? 'GPU 就绪' : 'CPU 就绪';
+                        DIAG.stage = '就绪';
                         created = true;
-                    } catch (e) { lastInitErr = e; }
+                    } catch (e) { lastInitErr = e; DIAG.stage = '模型失败·' + order[di]; }
                 }
             }
             if (!created) {
