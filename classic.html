@@ -511,6 +511,25 @@ h1 { word-break: break-word; }
                     updateDiag();
                 }
             }, 75000);
+            // 弱网/低配：不加载手势模型，3D 树照常可玩
+            var isMobile = /Android|iPhone|iPad|iPod|HarmonyOS|Mobile/i.test(navigator.userAgent);
+            var skipReason = '';
+            if (isMobile) {
+                skipReason = capabilitySkipReason();
+                if (!skipReason) {
+                    DIAG.stage = '探测网络';
+                    var probe = await probeModel('./vendor/hand_landmarker.task');
+                    DIAG.src = 'probe ' + probe.kbps + 'KB/s';
+                    if (!probe.ok) skipReason = probe.reason;
+                }
+            }
+            if (skipReason) {
+                DIAG.stage = '已跳过';
+                DIAG.model = '已跳过（' + skipReason + '）';
+                DIAG.err = '本机条件不加载手势模型，可正常浏览 3D 树';
+                updateDiag();
+                return;
+            }
             // 手势库按需加载：先试本地 vendor，失败再回退 CDN；模型/wasm 同理
             let FilesetResolver, HandLandmarker;
             var BUNDLE = [
@@ -937,7 +956,7 @@ h1 { word-break: break-word; }
 
         // ---------- 手势诊断面板 ----------
         const MODEL_T0 = performance.now();
-        const DIAG = { hand: false, ext: 0, pinch: '—', model: '加载中', err: '', frames: 0, delegate: '—', vw: 0, vh: 0, lm: 0, stage: '启动', src: '—', wasm: '—', simd: '—' };
+        const DIAG = { hand: false, ext: 0, pinch: '—', model: '加载中', err: '', frames: 0, delegate: '—', vw: 0, vh: 0, lm: 0, stage: '启动', src: '—', wasm: '—', simd: '—', net: '—', hw: 0, mem: 0, skip: '' };
         window.__diag = DIAG;   // 便于排查：控制台看 __diag.frames 是否在增长
         let diagVisible = true;
         function updateDiag() {
@@ -951,6 +970,7 @@ h1 { word-break: break-word; }
                 '加载阶段　' + DIAG.stage + '\n' +
                 '资源来源　' + DIAG.src + '\n' +
                 'WASM/SIMD　' + DIAG.wasm + ' / ' + DIAG.simd + '\n' +
+                '网络/配置　' + DIAG.net + '　' + DIAG.hw + '核/' + DIAG.mem + 'GB\n' +
                 '视频　　　' + DIAG.vw + '×' + DIAG.vh + '\n' +
                 '推理委托　' + DIAG.delegate + '\n' +
                 '检测到手　' + (DIAG.hand ? '是' : '否') + '\n' +
@@ -960,6 +980,46 @@ h1 { word-break: break-word; }
                 '识别帧数　' + DIAG.frames + '\n' +
                 '当前状态　' + STATE.mode +
                 (DIAG.err ? '\n错误　　　' + DIAG.err : '');
+        }
+        function readCapabilities() {
+            var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection || null;
+            DIAG.net = conn && conn.effectiveType ? conn.effectiveType : '未知';
+            if (conn && conn.saveData) DIAG.net += '(省流)';
+            DIAG.hw = navigator.hardwareConcurrency || 0;
+            DIAG.mem = navigator.deviceMemory || 0;
+        }
+        function capabilitySkipReason() {
+            readCapabilities();
+            var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection || null;
+            var eff = conn && conn.effectiveType;
+            if (eff === '2g' || eff === '3g') return '弱网络(' + eff + ')';
+            if (conn && conn.saveData) return '省流量模式';
+            if (DIAG.hw > 0 && DIAG.hw <= 4) return '低配处理器(' + DIAG.hw + '核)';
+            if (DIAG.mem > 0 && DIAG.mem <= 2) return '低配内存(' + DIAG.mem + 'GB)';
+            return '';
+        }
+        async function probeModel(url) {
+            var ctl, res, reader, bytes = 0, t0 = performance.now();
+            try {
+                ctl = new AbortController();
+                var to = setTimeout(function () { ctl.abort(); }, 5000);
+                res = await fetch(url, { headers: { Range: 'bytes=0-262143' }, signal: ctl.signal });
+                clearTimeout(to);
+                if (!res.ok && res.status !== 206) return { ok: false, kbps: 0, reason: 'HTTP ' + res.status };
+                reader = res.body.getReader();
+                for (;;) {
+                    var rd = await reader.read();
+                    if (rd.done) break;
+                    bytes += rd.value.length;
+                    if (performance.now() - t0 > 4000) break;
+                }
+                var sec = (performance.now() - t0) / 1000;
+                var kbps = sec > 0 ? Math.round((bytes / 1024) / sec) : 0;
+                if (kbps < 150) return { ok: false, kbps: kbps, reason: '下载 ' + kbps + 'KB/s 过慢' };
+                return { ok: true, kbps: kbps, reason: '' };
+            } catch (e) {
+                return { ok: false, kbps: 0, reason: '网络不可用:' + (e && e.name ? e.name : e) };
+            }
         }
         document.addEventListener('keydown', function (e) {
             if (e.key && e.key.toLowerCase() === 'd' && !(e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))) { diagVisible = !diagVisible; updateDiag(); }
