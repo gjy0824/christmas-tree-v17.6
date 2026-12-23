@@ -1415,30 +1415,43 @@ h1 { word-break: break-word; }
             }
         }
         async function fetchModelBytes(url, onProgress) {
-            var res = await fetch(url);
-            if (!res.ok) throw new Error('HTTP ' + res.status);
-            var total = Number(res.headers.get('content-length')) || 0;
-            var reader = res.body.getReader();
-            var chunks = [], received = 0;
-            for (;;) {
-                var rd = await reader.read();
-                if (rd.done) break;
-                chunks.push(rd.value);
-                received += rd.value.length;
-                if (onProgress) onProgress(received, total);
+            var controller = new AbortController();
+            var stallTimer = null, totalTimer = null;
+            function resetStall() {
+                if (stallTimer) clearTimeout(stallTimer);
+                stallTimer = setTimeout(function () { controller.abort(); }, 12000);
             }
-            var raw = new Uint8Array(received);
-            var off = 0;
-            for (var i = 0; i < chunks.length; i++) { raw.set(chunks[i], off); off += chunks[i].length; }
-            // 服务器若已按 Content-Encoding 解压，魔数就不会是 gzip；否则在浏览器内解压
-            if (raw.length >= 2 && raw[0] === 0x1f && raw[1] === 0x8b) {
-                if (typeof DecompressionStream === 'undefined') throw new Error('当前浏览器不支持 gzip 解压');
-                var ds = new DecompressionStream('gzip');
-                var stream = new Blob([raw]).stream().pipeThrough(ds);
-                var ab = await new Response(stream).arrayBuffer();
-                return new Uint8Array(ab);
+            totalTimer = setTimeout(function () { controller.abort(); }, 90000);
+            try {
+                resetStall();
+                var res = await fetch(url, { signal: controller.signal });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                var total = Number(res.headers.get('content-length')) || 0;
+                var reader = res.body.getReader();
+                var chunks = [], received = 0;
+                for (;;) {
+                    var rd = await reader.read();
+                    if (rd.done) break;
+                    resetStall();
+                    chunks.push(rd.value);
+                    received += rd.value.length;
+                    if (onProgress) onProgress(received, total);
+                }
+                var raw = new Uint8Array(received);
+                var off = 0;
+                for (var i = 0; i < chunks.length; i++) { raw.set(chunks[i], off); off += chunks[i].length; }
+                if (raw.length >= 2 && raw[0] === 0x1f && raw[1] === 0x8b) {
+                    if (typeof DecompressionStream === 'undefined') throw new Error('当前浏览器不支持 gzip 解压');
+                    var ds = new DecompressionStream('gzip');
+                    var stream = new Blob([raw]).stream().pipeThrough(ds);
+                    var ab = await new Response(stream).arrayBuffer();
+                    return new Uint8Array(ab);
+                }
+                return raw;
+            } finally {
+                if (stallTimer) clearTimeout(stallTimer);
+                if (totalTimer) clearTimeout(totalTimer);
             }
-            return raw;
         }
         document.addEventListener('keydown', function (e) {
             if (e.key && e.key.toLowerCase() === 'd' && !(e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))) { diagVisible = !diagVisible; updateDiag(); }
@@ -1490,6 +1503,7 @@ h1 { word-break: break-word; }
             ];
             var MODEL_GZ = [
                 './vendor/hand_landmarker.task.gz',
+                'https://cdn.jsdelivr.net/gh/gjy0824/christmas-tree-v17.6@main/vendor/hand_landmarker.task.gz',
                 'https://fastly.jsdelivr.net/gh/gjy0824/christmas-tree-v17.6@main/vendor/hand_landmarker.task.gz'
             ];
             async function importBundle(list) {
@@ -1543,7 +1557,7 @@ h1 { word-break: break-word; }
             DIAG.model = '加载中·模型';
             DIAG.stage = '模型加载';
             updateDiag();
-            var modelBuffer = null, modelSource = '';
+            var modelBuffer = null, modelSource = '', gzFailed = false;
             for (var gi = 0; gi < MODEL_GZ.length && !modelBuffer; gi++) {
                 try {
                     DIAG.stage = '模型下载';
@@ -1554,7 +1568,19 @@ h1 { word-break: break-word; }
                     });
                     modelSource = gi === 0 ? '本地压缩' : 'CDN压缩';
                     DIAG.src += ' | 模型:' + modelSource;
-                } catch (ge) { lastInitErr = ge; }
+                } catch (ge) {
+                    lastInitErr = ge;
+                    gzFailed = true;
+                    DIAG.model = '模型下载中断，正在尝试备用源…';
+                    updateDiag();
+                }
+            }
+            if (!modelBuffer && isMobile) {
+                DIAG.stage = '已跳过';
+                DIAG.model = '已跳过（网络中断）';
+                DIAG.err = '模型下载超时或断流，已停止；3D 树和触摸操作可正常使用';
+                updateDiag();
+                return;
             }
             var modelList = modelBuffer
                 ? [{ buffer: modelBuffer, label: modelSource }]
