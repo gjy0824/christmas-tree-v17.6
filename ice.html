@@ -542,7 +542,7 @@ h1 { word-break: break-word; }
                     DIAG.err = '卡在「' + why + '」；来源 ' + DIAG.src;
                     updateDiag();
                 }
-            }, 75000);
+            }, 120000);
             // 弱网/低配：不加载手势模型，3D 树照常可玩
             var isMobile = /Android|iPhone|iPad|iPod|HarmonyOS|Mobile/i.test(navigator.userAgent);
             var skipReason = '';
@@ -550,7 +550,7 @@ h1 { word-break: break-word; }
                 skipReason = capabilitySkipReason();
                 if (!skipReason) {
                     DIAG.stage = '探测网络';
-                    var probe = await probeModel('./vendor/hand_landmarker.task');
+                    var probe = await probeModel('./vendor/hand_landmarker.task.gz');
                     DIAG.src = 'probe ' + probe.kbps + 'KB/s';
                     if (!probe.ok) skipReason = probe.reason;
                 }
@@ -575,6 +575,10 @@ h1 { word-break: break-word; }
             var MODEL = [
                 './vendor/hand_landmarker.task',
                 'https://fastly.jsdelivr.net/gh/gjy0824/christmas-tree-v17.6@main/vendor/hand_landmarker.task'
+            ];
+            var MODEL_GZ = [
+                './vendor/hand_landmarker.task.gz',
+                'https://fastly.jsdelivr.net/gh/gjy0824/christmas-tree-v17.6@main/vendor/hand_landmarker.task.gz'
             ];
             async function importBundle(list) {
                 var lastErr = null;
@@ -627,9 +631,28 @@ h1 { word-break: break-word; }
             DIAG.model = '加载中·模型';
             DIAG.stage = '模型加载';
             updateDiag();
-            var makeOpts = function (delegate, modelPath) {
+            var modelBuffer = null, modelSource = '';
+            for (var gi = 0; gi < MODEL_GZ.length && !modelBuffer; gi++) {
+                try {
+                    DIAG.stage = '模型下载';
+                    modelBuffer = await fetchModelBytes(MODEL_GZ[gi], function (got, total) {
+                        if (total > 0) DIAG.model = '下载模型 ' + Math.round(got / total * 100) + '%';
+                        else DIAG.model = '下载模型 ' + (got / 1048576).toFixed(1) + 'MB';
+                        updateDiag();
+                    });
+                    modelSource = gi === 0 ? '本地压缩' : 'CDN压缩';
+                    DIAG.src += ' | 模型:' + modelSource;
+                } catch (ge) { lastInitErr = ge; }
+            }
+            var modelList = modelBuffer
+                ? [{ buffer: modelBuffer, label: modelSource }]
+                : MODEL.map(function (p, i) { return { path: p, label: i === 0 ? '本地' : 'CDN' }; });
+            var makeOpts = function (delegate, model) {
+                var base = { delegate: delegate };
+                if (model && model.buffer) base.modelAssetBuffer = model.buffer;
+                else base.modelAssetPath = model.path;
                 return {
-                    baseOptions: { modelAssetPath: modelPath, delegate: delegate },
+                    baseOptions: base,
                     runningMode: "VIDEO", numHands: 1,
                     minHandDetectionConfidence: 0.25,
                     minHandPresenceConfidence: 0.25,
@@ -638,11 +661,11 @@ h1 { word-break: break-word; }
             };
             var created = false;
             for (var di = 0; di < order.length && !created; di++) {
-                for (var mi = 0; mi < MODEL.length && !created; mi++) {
+                for (var mi = 0; mi < modelList.length && !created; mi++) {
                     try {
-                        handLandmarker = await HandLandmarker.createFromOptions(vision, makeOpts(order[di], MODEL[mi]));
+                        handLandmarker = await HandLandmarker.createFromOptions(vision, makeOpts(order[di], modelList[mi]));
                         DIAG.delegate = order[di];
-                        DIAG.src += ' | ' + order[di] + ':' + (mi === 0 ? '本地' : 'CDN');
+                        DIAG.src += ' | ' + order[di] + ':' + (modelList[mi].label || '模型');
                         DIAG.model = order[di] === 'GPU' ? 'GPU 就绪' : 'CPU 就绪';
                         DIAG.stage = '就绪';
                         created = true;
@@ -1079,11 +1102,37 @@ h1 { word-break: break-word; }
                 }
                 var sec = (performance.now() - t0) / 1000;
                 var kbps = sec > 0 ? Math.round((bytes / 1024) / sec) : 0;
-                if (kbps < 150) return { ok: false, kbps: kbps, reason: '下载 ' + kbps + 'KB/s 过慢' };
+                if (kbps < 200) return { ok: false, kbps: kbps, reason: '下载 ' + kbps + 'KB/s 过慢' };
                 return { ok: true, kbps: kbps, reason: '' };
             } catch (e) {
                 return { ok: false, kbps: 0, reason: '网络不可用:' + (e && e.name ? e.name : e) };
             }
+        }
+        async function fetchModelBytes(url, onProgress) {
+            var res = await fetch(url);
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            var total = Number(res.headers.get('content-length')) || 0;
+            var reader = res.body.getReader();
+            var chunks = [], received = 0;
+            for (;;) {
+                var rd = await reader.read();
+                if (rd.done) break;
+                chunks.push(rd.value);
+                received += rd.value.length;
+                if (onProgress) onProgress(received, total);
+            }
+            var raw = new Uint8Array(received);
+            var off = 0;
+            for (var i = 0; i < chunks.length; i++) { raw.set(chunks[i], off); off += chunks[i].length; }
+            // 服务器若已按 Content-Encoding 解压，魔数就不会是 gzip；否则在浏览器内解压
+            if (raw.length >= 2 && raw[0] === 0x1f && raw[1] === 0x8b) {
+                if (typeof DecompressionStream === 'undefined') throw new Error('当前浏览器不支持 gzip 解压');
+                var ds = new DecompressionStream('gzip');
+                var stream = new Blob([raw]).stream().pipeThrough(ds);
+                var ab = await new Response(stream).arrayBuffer();
+                return new Uint8Array(ab);
+            }
+            return raw;
         }
         document.addEventListener('keydown', function (e) {
             if (e.key && e.key.toLowerCase() === 'd' && !(e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))) { diagVisible = !diagVisible; updateDiag(); }
