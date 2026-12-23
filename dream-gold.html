@@ -1485,7 +1485,7 @@ h1 { word-break: break-word; }
                 }
                 var sec = (performance.now() - t0) / 1000;
                 var kbps = sec > 0 ? Math.round((bytes / 1024) / sec) : 0;
-                if (kbps < 200) return { ok: false, kbps: kbps, reason: '下载 ' + kbps + 'KB/s 过慢' };
+                if (kbps < 100) return { ok: false, kbps: kbps, reason: '下载 ' + kbps + 'KB/s 过慢' };
                 return { ok: true, kbps: kbps, reason: '' };
             } catch (e) {
                 return { ok: false, kbps: 0, reason: '网络不可用:' + (e && e.name ? e.name : e) };
@@ -1552,7 +1552,7 @@ h1 { word-break: break-word; }
                 skipReason = capabilitySkipReason();
                 if (!skipReason) {
                     DIAG.stage = '探测网络';
-                    var probe = await probeModel('./vendor/hand_landmarker.task.gz');
+                    var probe = await probeModel('https://registry.npmmirror.com/@mediapipe/hands/0.4.1675469240/files/hand_landmark_lite.tflite');
                     DIAG.src = 'probe ' + probe.kbps + 'KB/s';
                     if (!probe.ok) skipReason = probe.reason;
                 }
@@ -1564,6 +1564,37 @@ h1 { word-break: break-word; }
                 updateDiag();
                 return;
             }
+            // 手机端直接使用国内镜像的 MediaPipe Hands lite，不加载 GitHub 上的 tasks-vision
+            if (isMobile) {
+                video = document.getElementById('webcam');
+                webcamCanvas = document.getElementById('webcam-preview');
+                webcamCtx = webcamCanvas.getContext('2d');
+                webcamCanvas.width = 160; webcamCanvas.height = 120;
+                video.srcObject = existingStream;
+                video.muted = true; video.autoplay = true;
+                video.setAttribute('playsinline', 'true');
+                video.play().catch(function () {});
+                video.addEventListener("loadeddata", startPredict);
+                if (video.readyState >= 2) startPredict();
+                try {
+                    const legacy = await import('./assets/hand-legacy.js');
+                    handLandmarker = await legacy.createLegacyHandDetector(video, DIAG, updateDiag);
+                    DIAG.delegate = 'CPU(lite)';
+                    DIAG.model = 'CPU 就绪';
+                    DIAG.stage = '就绪';
+                    DIAG.src += ' | 国内轻量模型';
+                    updateDiag();
+                } catch (e) {
+                    lastInitErr = e;
+                    DIAG.delegate = '—';
+                    DIAG.model = '手势加载失败（不影响观赏）';
+                    DIAG.stage = '手势失败';
+                    DIAG.err = String((e && e.message) || e);
+                    updateDiag();
+                }
+                return;
+            }
+
             // 手势库按需加载：先试本地 vendor，失败再回退 CDN；模型/wasm 同理
             let FilesetResolver, HandLandmarker;
             var BUNDLE = [
@@ -1621,6 +1652,7 @@ h1 { word-break: break-word; }
             video.play().catch(function () {});
             video.addEventListener("loadeddata", startPredict);
             if (video.readyState >= 2) startPredict();
+
 
             // 手机上 GPU 委托常与 three.js 争抢 WebGL 而返回空结果：手机优先 CPU，桌面优先 GPU
             var mobile = /Android|iPhone|iPad|iPod|HarmonyOS|Mobile/i.test(navigator.userAgent);
